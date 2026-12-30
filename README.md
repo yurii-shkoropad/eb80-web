@@ -34,7 +34,8 @@ set to GitHub Actions.
 
 1. Leave one board, the base, on a power bank. Plug the other into the phone.
 2. Tap **Connect board** and allow USB and location.
-3. Next to the base, tap **Base is here**, then walk away, stop, and tap **Start test**.
+3. Next to the base, tap **Base is here**, or tap **Choose on map** and point to it. Then
+   walk away, stop, and tap **Start test**.
 4. Every stop becomes a point on the map: green for 90% or more answered, orange for
    fewer, red for none. Tap it for details. **More → Results** can show the signal of one
    setting instead.

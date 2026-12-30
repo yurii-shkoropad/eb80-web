@@ -23,10 +23,15 @@ interface Props {
   selected: Stop | null
   onSelect(id: string | null): void
   onLocate(): void
+  choosingBase: boolean // the next tap on the map is the base
+  onChooseBase(lat: number, lon: number): void
+  onCancelChoosing(): void
   padding: MapPadding
 }
 
-export function MapView({ base, here, stops, singleSettings, selected, onSelect, onLocate, padding }: Props) {
+export function MapView({
+  base, here, stops, singleSettings, selected, onSelect, onLocate, choosingBase, onChooseBase, onCancelChoosing, padding,
+}: Props) {
   const map = useRef<MapRef>(null)
   const dark = useMediaQuery('(prefers-color-scheme: dark)')
   const [loaded, setLoaded] = useState(false)
@@ -35,20 +40,42 @@ export function MapView({ base, here, stops, singleSettings, selected, onSelect,
   // Keeps the phone in the middle until the map is dragged
   const [following, setFollowing] = useState(stops.length === 0)
   const zoomedIn = useRef(false)
+  const pitch = useRef(TILT)
+
+  // A new move cancels the one before it, so each also brings the wanted tilt
+  function move(options: maplibre.EaseToOptions) {
+    map.current?.easeTo({ pitch: pitch.current, ...options })
+  }
 
   useEffect(() => {
-    if (!loaded || !following || !here || !map.current) return
+    if (!loaded || !following || choosingBase || !here || !map.current) return
     if (map.current.isMoving()) return // finish the move, the next position comes soon
-    map.current.easeTo({
+    move({
       center: [here.lon, here.lat],
       ...(!zoomedIn.current && { zoom: CLOSE_ZOOM }),
     })
     zoomedIn.current = true
-  }, [loaded, following, here])
+  }, [loaded, following, choosingBase, here])
+
+  // From above, because a tap on a tilted building would land on the ground behind it
+  useEffect(() => {
+    if (!loaded || !choosingBase) return
+    const before = pitch.current
+    pitch.current = 0
+    move({})
+    const cancel = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancelChoosing() }
+    window.addEventListener('keydown', cancel)
+    return () => {
+      window.removeEventListener('keydown', cancel)
+      pitch.current = before
+      move({})
+    }
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new callback must not restart choosing
+  }, [loaded, choosingBase])
 
   const target = selected?.position
   useEffect(() => { // below the middle, to leave room for the details above it
-    if (loaded && target) map.current?.easeTo({ center: [target.lon, target.lat], offset: [0, 120] })
+    if (loaded && target) move({ center: [target.lon, target.lat], offset: [0, 120] })
   }, [loaded, target])
 
   function showAll(animate = true) {
@@ -56,7 +83,7 @@ export function MapView({ base, here, stops, singleSettings, selected, onSelect,
     if (!points.length) return
     const bounds = new maplibre.LngLatBounds()
     for (const { lon, lat } of points) bounds.extend([lon, lat])
-    map.current?.fitBounds(bounds, { padding: { top: 60, bottom: 40, left: 50, right: 90 }, maxZoom: CLOSE_ZOOM, pitch: map.current.getPitch(), animate })
+    map.current?.fitBounds(bounds, { padding: { top: 60, bottom: 40, left: 50, right: 90 }, maxZoom: CLOSE_ZOOM, pitch: pitch.current, animate })
     setFollowing(false)
   }
 
@@ -64,7 +91,7 @@ export function MapView({ base, here, stops, singleSettings, selected, onSelect,
   const opened = useRef(false)
   useEffect(() => {
     if (!loaded || !map.current) return
-    map.current.easeTo({ padding: { top: 0, right: 0, ...padding }, duration: opened.current ? 200 : 0 })
+    move({ padding: { top: 0, right: 0, ...padding }, duration: opened.current ? 200 : 0 })
     if (!opened.current) showAll(false)
     opened.current = true
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- showAll is only for the first time
@@ -77,7 +104,7 @@ export function MapView({ base, here, stops, singleSettings, selected, onSelect,
   }
 
   return (
-    <div className="map" style={{ '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
+    <div className={choosingBase ? 'map choosing' : 'map'} style={{ '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
       <Map
         ref={map}
         mapLib={maplibre}
@@ -88,8 +115,12 @@ export function MapView({ base, here, stops, singleSettings, selected, onSelect,
         onLoad={() => { setLoaded(true); setFailed(false) }}
         onError={(e) => { console.warn('Map:', e.error.message); setFailed(true) }}
         onDragStart={() => setFollowing(false)}
-        onPitchEnd={(e) => setTilted(e.viewState.pitch > 5)}
-        onClick={() => onSelect(null)}
+        onPitchEnd={(e) => {
+          if (e.originalEvent) pitch.current = e.viewState.pitch // tilted by hand
+          setTilted(e.viewState.pitch > 5)
+        }}
+        cursor={choosingBase ? 'crosshair' : undefined}
+        onClick={({ lngLat }) => (choosingBase ? onChooseBase(lngLat.lat, lngLat.lng) : onSelect(null))}
       >
         <NavigationControl position="top-right" visualizePitch />
         {/* The light style has 3D buildings, the dark one only flat ones */}
@@ -151,10 +182,16 @@ export function MapView({ base, here, stops, singleSettings, selected, onSelect,
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
         </button>
         <button title={tilted ? 'View from above' : 'View in 3D'}
-          onClick={() => map.current?.easeTo({ pitch: tilted ? 0 : TILT })}>
+          onClick={() => { pitch.current = tilted ? 0 : TILT; move({}) }}>
           {tilted ? '2D' : '3D'}
         </button>
       </div>
+      {choosingBase && (
+        <div className="map-notice row">
+          <span role="status">Tap the map where the base is.</span>
+          <button className="btn small" onClick={onCancelChoosing}>Cancel</button>
+        </div>
+      )}
       {failed && !loaded && <p className="map-notice">The map needs internet the first time you view a place. Tests still work.</p>}
     </div>
   )

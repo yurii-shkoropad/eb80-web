@@ -140,4 +140,7 @@ pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
 .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--surface); }
 .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--surface); }
 .map-notice { position: absolute; z-index: 2; top: 16px; right: 60px; left: 16px; padding: 10px 14px; border-radius: 9px; background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
+.map-notice.row { align-items: center; }
+.map-notice .btn { flex: none; }
+.choosing .maplibregl-marker { pointer-events: none; }
 @media (min-width: 720px) { .map-notice { left: 392px; } }

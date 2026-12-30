@@ -11,7 +11,8 @@ export function usePanelPadding(panel: RefObject<HTMLElement | null>, wide: bool
   useEffect(() => {
     const element = panel.current!
     const observer = new ResizeObserver(() => {
-      setPadding(wide ? { left: element.offsetWidth + 16, bottom: 0 } : { left: 0, bottom: element.offsetHeight })
+      const next = wide ? { left: element.offsetWidth + 16, bottom: 0 } : { left: 0, bottom: element.offsetHeight }
+      setPadding((old) => (old.left === next.left && old.bottom === next.bottom ? old : next))
     })
     observer.observe(element)
     return () => observer.disconnect()

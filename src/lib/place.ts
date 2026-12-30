@@ -5,6 +5,10 @@ export interface Position {
   at: number // ms since 1970
 }
 
+export interface Base extends Position {
+  onMap?: boolean // chosen on the map, not measured by GPS
+}
+
 /** Where a ping was sent from. */
 export interface Place {
   distance: number | null // metres from the base
