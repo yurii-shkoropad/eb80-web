@@ -1,4 +1,4 @@
-import { describePosition, formatDistance, type Position } from '../lib/place.ts'
+import { describePosition, type Position } from '../lib/place.ts'
 import type { BoardName } from './MapView.tsx'
 import { Section } from './Section.tsx'
 
@@ -9,17 +9,14 @@ interface Props {
   onChoose(board: BoardName): void
   onFollowGps(): void // my board
   onSetFromGps(): void // remote board
-  distanceByHand: string
-  onDistanceByHand(value: string): void
   note: string
   onNote(value: string): void
 }
 
 export function PositionsSection(props: Props) {
-  const { my, remote, distanceByHand, note } = props
+  const { my, remote, note } = props
   const myStatus = my ? describePosition(my) : props.gpsStatus
-  const summary = distanceByHand !== '' ? `Distance by hand: ${formatDistance(Number(distanceByHand))}`
-    : `Mine: ${myStatus} · Remote: ${remote ? describePosition(remote) : 'not set'}`
+  const summary = `Mine: ${myStatus} · Remote: ${remote ? describePosition(remote) : 'not set'}`
   return (
     <Section title="Positions" summary={summary}>
       <p className="hint">You can also drag the pins on the map.</p>
@@ -41,11 +38,6 @@ export function PositionsSection(props: Props) {
           <button className="btn" onClick={() => props.onChoose('remote')}>Choose on map</button>
         </div>
       </div>
-      <label>
-        Distance by hand, metres
-        <input type="number" inputMode="numeric" min="0" placeholder="from the positions"
-          value={distanceByHand} onChange={(e) => props.onDistanceByHand(e.target.value)} />
-      </label>
       <label>
         Note
         <input type="text" placeholder="e.g. behind the school"

@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f4f5f7;
   --surface: #fff;
   --text: #111827;
@@ -19,23 +19,23 @@
   color: var(--text);
   background: var(--bg);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b0f17;
-    --surface: #151b27;
-    --text: #e5e7eb;
-    --muted: #9ca3af;
-    --border: #273042;
-    --hover: #232d40;
-    --error-bg: #3b1a1e;
-    --my: #3987e5;
-    --remote: #d55181;
-    --shadow: 0 8px 24px #00000073, 0 1px 3px #0000004d;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0f17;
+  --surface: #151b27;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --border: #273042;
+  --hover: #232d40;
+  --error-bg: #3b1a1e;
+  --my: #3987e5;
+  --remote: #d55181;
+  --shadow: 0 8px 24px #00000073, 0 1px 3px #0000004d;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body { overflow: hidden; }
+#root { position: relative; overflow: clip; } /* closed panels wait outside the screen */
 p, ul, dl, dd, h1, h2 { margin: 0; }
 ul { padding: 0; list-style: none; }
 button, input, select { font: inherit; color: inherit; }
@@ -121,15 +121,15 @@ input:not([type='checkbox']), select {
   display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 10px; font-size: 16px; font-weight: 400;
   border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
 }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.tick { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; font-weight: 400; }
-.tick input { width: 20px; height: 20px; accent-color: var(--accent); }
-.settings { border-top: 1px solid var(--border); }
-.settings li { border-bottom: 1px solid var(--border); }
-.setting { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.setting .tick { flex: 1; font-size: 13px; }
-.setting .link { padding: 8px 0 8px 8px; }
-.editor { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 12px; }
+select {
+  appearance: none; padding-right: 28px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8494' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 14px;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 8px; }
+.switch { display: flex; gap: 4px; margin-top: 6px; padding: 4px; border-radius: 10px; background: var(--bg); }
+.switch button { flex: 1; min-height: 38px; border: 0; border-radius: 7px; background: none; font-weight: 600; }
+.switch button[aria-pressed='true'] { background: var(--surface); box-shadow: 0 1px 3px #0004; }
 pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
 
 /* Results */
@@ -195,8 +195,6 @@ dialog::backdrop { background: #0b0f1780; backdrop-filter: blur(2px); animation:
   font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 6px #0006;
 }
 .stop[aria-pressed='true'] { outline: 3px solid var(--accent); }
-/* The spot of my board is the middle of its circle, that of the remote one is the tip above it,
-   so both can be seen and dragged at one place */
 .pin {
   position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 3px solid #fff; border-radius: 50%;
   color: #fff; box-shadow: 0 1px 5px #0007; cursor: grab;
@@ -210,8 +208,8 @@ dialog::backdrop { background: #0b0f1780; backdrop-filter: blur(2px); animation:
 }
 .pin.my { background: var(--my); }
 .pin.my.gps { box-shadow: 0 0 0 7px #2563eb40, 0 1px 5px #0007; }
-.pin.remote { margin-top: 30px; background: var(--remote); }
-.pin.remote::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 1px); border: 6px solid transparent; border-width: 0 6px 28px; border-bottom-color: #fff; transform: translateX(-50%); }
+.pin.remote { background: var(--remote); }
+.pin.remote span { right: calc(100% + 7px); left: auto; } /* both names can be read when the boards are together */
 .maplibregl-popup-content { max-height: 260px; padding: 12px 14px; overflow-y: auto; border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
 .maplibregl-popup-content .runs { margin-top: 6px; }
 .maplibregl-popup-content .maplibregl-popup-close-button { width: 32px; height: 32px; font-size: 20px; }

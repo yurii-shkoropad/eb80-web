@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Board } from '../lib/board.ts'
 import type { Place } from '../lib/place.ts'
 import type { PingReport } from '../lib/protocol.ts'
-import { runTests } from '../lib/rangeTest.ts'
+import { runTest } from '../lib/rangeTest.ts'
 import type { Row } from '../lib/results.ts'
 import type { Settings } from '../lib/settings.ts'
 
@@ -76,14 +76,14 @@ export function useRangeTest(getPlace: () => Place, addRow: (row: Row) => void) 
     }
   }
 
-  async function start(list: Settings[], pings: number) {
+  async function start(wanted: Settings, pings: number) {
     if (!board.current) return
     const controller = new AbortController()
     stopper.current = controller
     setRunning(true)
     const screenLock = await navigator.wakeLock?.request('screen').catch(() => null) // keep the screen on
     try {
-      await runTests(board.current, list, pings, {
+      await runTest(board.current, wanted, pings, {
         onStatus: (text) => setMessage({ text }),
         onStart: (run, tested) => {
           setCounts({ sent: 0, answered: 0 })

@@ -32,24 +32,13 @@ export const BANDS: Record<Band, BandInfo> = {
 
 export const SPREADING_FACTORS = [5, 6, 7, 8, 9, 10, 11, 12]
 
-/** What the Start button tests: every setting that is on, one after another. */
+/** What the Start button tests. */
 export interface TestPlan {
-  list: { settings: Settings; on: boolean }[]
-  pings: number // for each of the settings
+  settings: Settings
+  pings: number
 }
 
-export const DEFAULT_PLAN: TestPlan = {
-  list: [
-    { settings: { band: 'sub', sf: 12, bw: 125000, power: 14 }, on: true },
-    { settings: { band: 'sub', sf: 10, bw: 125000, power: 14 }, on: false },
-    { settings: { band: 'sub', sf: 9, bw: 125000, power: 14 }, on: true },
-    { settings: { band: 'sub', sf: 7, bw: 125000, power: 14 }, on: true },
-    { settings: { band: 'sub', sf: 7, bw: 250000, power: 14 }, on: false },
-    { settings: { band: '2g4', sf: 12, bw: 203125, power: 10 }, on: true },
-    { settings: { band: '2g4', sf: 7, bw: 812500, power: 10 }, on: true },
-  ],
-  pings: 10,
-}
+export const DEFAULT_PLAN: TestPlan = { settings: BANDS.sub.defaults, pings: 10 }
 
 export const describe = (s: Settings) =>
   `${BANDS[s.band].label}, SF${s.sf}, ${s.bw / 1000} kHz, ${s.power} dBm`
@@ -72,14 +61,9 @@ export function airtimeMs({ sf, bw }: Settings) {
 export const testSeconds = (s: Settings, pings: number) =>
   4 + (pings * (2 * airtimeMs(s) + 120)) / 1000
 
-export const plannedSettings = (plan: TestPlan) => plan.list.filter((item) => item.on).map((item) => item.settings)
-
-/** For example "5 settings, 10 pings each, about 2 min". */
-export function describePlan(plan: TestPlan) {
-  const list = plannedSettings(plan)
-  if (!list.length) return 'Nothing to test is ticked'
-  const seconds = list.reduce((sum, s) => sum + testSeconds(s, plan.pings), 0)
+/** For example "869 MHz, SF12, 125 kHz, 14 dBm, 10 pings, about 40 s". */
+export function describePlan({ settings, pings }: TestPlan) {
+  const seconds = testSeconds(settings, pings)
   const time = seconds < 60 ? `${Math.ceil(seconds / 10) * 10} s` : `${Math.round(seconds / 60)} min`
-  return list.length === 1 ? `${describe(list[0])}, ${plan.pings} pings, about ${time}`
-    : `${list.length} settings, ${plan.pings} pings each, about ${time}`
+  return `${describe(settings)}, ${pings} pings, about ${time}`
 }

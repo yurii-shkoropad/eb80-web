@@ -12,9 +12,10 @@ import { usePosition } from './hooks/usePosition.ts'
 import { useRangeTest } from './hooks/useRangeTest.ts'
 import { useSize } from './hooks/useSize.ts'
 import { useStored } from './hooks/useStored.ts'
+import { useTheme } from './hooks/useTheme.ts'
 import { describePosition, placeFrom, type Position } from './lib/place.ts'
 import { summarize, type Row } from './lib/results.ts'
-import { DEFAULT_PLAN, describe, plannedSettings, type TestPlan } from './lib/settings.ts'
+import { DEFAULT_PLAN, describe, type TestPlan } from './lib/settings.ts'
 import { groupStops } from './lib/stops.ts'
 import { createPort } from './usb/createPort.ts'
 
@@ -29,8 +30,8 @@ const RESULTS_WIDTH = 400
 export function App() {
   const [rows, setRows, storageFull] = useStored<Row[]>('range-test-rows', [])
   const [remote, setRemote] = useStored<Position | null>('range-test-base', null)
-  const [plan, setPlan] = useStored<TestPlan>('range-test-settings', DEFAULT_PLAN)
-  const [distanceByHand, setDistanceByHand] = useState('')
+  const [plan, setPlan] = useStored<TestPlan>('range-test-plan-2', DEFAULT_PLAN)
+  const [theme, setTheme] = useTheme()
   const [note, setNote] = useState('')
   const [filter, setFilter] = useState('')
   const [choosing, setChoosing] = useState<BoardName | null>(null)
@@ -51,7 +52,7 @@ export function App() {
   const my = myOnMap ?? gps.position
 
   // Pings arrive outside of rendering, so they read the newest place from a ref
-  const place = placeFrom(my, remote, distanceByHand, note)
+  const place = placeFrom(my, remote, note)
   const latestPlace = useRef(place)
   useEffect(() => { latestPlace.current = place })
 
@@ -142,7 +143,7 @@ export function App() {
       text: 'The results will not show how far apart the boards were. You can set their places in Menu → Positions.',
       action: 'Test anyway',
     })) return
-    void test.start(plannedSettings(plan), plan.pings)
+    void test.start(plan.settings, plan.pings)
   }
 
   async function deleteAll() {
@@ -173,7 +174,7 @@ export function App() {
       {test.running ? (
         <button className="btn stop-test" onClick={test.stop}>Stop</button>
       ) : test.connected ? (
-        <button className="btn primary" disabled={!plannedSettings(plan).length} onClick={() => void start()}>Start test</button>
+        <button className="btn primary" onClick={() => void start()}>Start test</button>
       ) : (
         <button className="btn primary" disabled={!!usbProblem || test.connecting} onClick={connect}>Connect board</button>
       )}
@@ -184,7 +185,7 @@ export function App() {
   // and the panels open over the map.
   return (
     <>
-      <MapView my={my} remote={remote} stops={stops} singleSettings={filter !== ''} selected={selected}
+      <MapView dark={theme === 'dark'} my={my} remote={remote} stops={stops} singleSettings={filter !== ''} selected={selected}
         onSelect={setSelectedId} onLocate={locate}
         choosing={choosing} onPlace={placeBoard} onCancelChoosing={() => setChoosing(null)} padding={padding} />
 
@@ -202,10 +203,10 @@ export function App() {
       <SidePanel side="left" name="Menu" open={menuOpen} onToggle={toggleMenu}>
         <h1>LoRa range test</h1>
         {wide && <>{status}{controls}</>}
-        <SettingsSection plan={plan} disabled={test.running} onChange={(changed) => setPlan(() => changed)} />
+        <SettingsSection plan={plan} disabled={test.running} onChange={(changed) => setPlan(() => changed)}
+          theme={theme} onTheme={setTheme} />
         <PositionsSection my={my} remote={remote} gpsStatus={gps.status} onChoose={startChoosing}
           onFollowGps={followGps} onSetFromGps={() => void setRemoteFromGps()}
-          distanceByHand={distanceByHand} onDistanceByHand={setDistanceByHand}
           note={note} onNote={setNote} />
         <Section title="Connection" summary={test.connected && test.settings ? describe(test.settings) : 'Not connected'}>
           {test.connected && (

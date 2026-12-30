@@ -3,7 +3,6 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import { Layer, Map, Marker, NavigationControl, Popup, Source, type MapRef, type MarkerDragEvent } from 'react-map-gl/maplibre'
-import { useMediaQuery } from '../hooks/useMediaQuery.ts'
 import { formatDistance, type Position } from '../lib/place.ts'
 import { qualityOf, stopLabel, type Stop } from '../lib/stops.ts'
 import { BoardPin } from './BoardPin.tsx'
@@ -14,6 +13,7 @@ maplibre.setWorkerUrl(workerUrl)
 const LVIV = { longitude: 24.03, latitude: 49.84, zoom: 12 }
 const TILT = 50
 const CLOSE_ZOOM = 16
+const BELOW_NAMES = 'highway_name_other' // layer of the dark style, buildings go below it
 
 /** Icons of parking places, shops, stops and so on only distract here. */
 function hidePlaces({ target: map }: { target: maplibre.Map }) {
@@ -35,6 +35,7 @@ export interface MapPadding {
 }
 
 interface Props {
+  dark: boolean
   my: Position | null
   remote: Position | null
   stops: Stop[]
@@ -49,18 +50,18 @@ interface Props {
 }
 
 export function MapView({
-  my, remote, stops, singleSettings, selected, onSelect, onLocate, choosing, onPlace, onCancelChoosing, padding,
+  dark, my, remote, stops, singleSettings, selected, onSelect, onLocate, choosing, onPlace, onCancelChoosing, padding,
 }: Props) {
   const map = useRef<MapRef>(null)
-  const dark = useMediaQuery('(prefers-color-scheme: dark)')
   const [loaded, setLoaded] = useState(false)
+  const [darkReady, setDarkReady] = useState(false) // the dark style is on the map, not only chosen
   const [failed, setFailed] = useState(false)
-  const [tilted, setTilted] = useState(true)
+  const [tilted, setTilted] = useState(false)
   // Keeps my board in the middle until the map is dragged
   const [following, setFollowing] = useState(stops.length === 0)
   const zoomedIn = useRef(false)
   const [drag, setDrag] = useState<{ board: BoardName; lat: number; lon: number } | null>(null)
-  const pitch = useRef(TILT)
+  const pitch = useRef(0)
 
   // A new move cancels the one before it, so each also brings the wanted tilt
   function move(options: maplibre.EaseToOptions) {
@@ -103,7 +104,7 @@ export function MapView({
     if (!points.length) return
     const bounds = new maplibre.LngLatBounds()
     for (const { lon, lat } of points) bounds.extend([lon, lat])
-    map.current?.fitBounds(bounds, { padding: { top: 60, bottom: 110, left: 50, right: 90 }, maxZoom: CLOSE_ZOOM, pitch: pitch.current, animate })
+    map.current?.fitBounds(bounds, { padding: { top: 60, bottom: 60, left: 70, right: 90 }, maxZoom: CLOSE_ZOOM, pitch: pitch.current, animate })
     setFollowing(false)
   }
 
@@ -140,11 +141,14 @@ export function MapView({
       <Map
         ref={map}
         mapLib={maplibre}
-        initialViewState={{ ...LVIV, pitch: TILT }}
+        initialViewState={LVIV}
         mapStyle={`https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'liberty'}`}
         maxZoom={19}
         attributionControl={{ compact: true }}
-        onStyleData={hidePlaces}
+        onStyleData={(e) => {
+          hidePlaces(e)
+          setDarkReady(!!e.target.getLayer(BELOW_NAMES))
+        }}
         onLoad={() => { setLoaded(true); setFailed(false) }}
         onError={(e) => { console.warn('Map:', e.error.message); setFailed(true) }}
         onDragStart={() => setFollowing(false)}
@@ -157,9 +161,9 @@ export function MapView({
       >
         <NavigationControl position="top-right" visualizePitch />
         {/* The light style has 3D buildings, the dark one only flat ones */}
-        {loaded && dark && (
+        {loaded && dark && darkReady && (
           <Layer id="dark-building-3d" type="fill-extrusion" source="openmaptiles" source-layer="building" minzoom={14}
-            beforeId="highway_name_other"
+            beforeId={BELOW_NAMES}
             paint={{
               'fill-extrusion-color': '#2a3040',
               'fill-extrusion-height': ['get', 'render_height'],
@@ -178,7 +182,7 @@ export function MapView({
         )}
 
         {pinRemote && (
-          <Marker longitude={pinRemote.lon} latitude={pinRemote.lat} anchor="top" {...dragging('remote')}>
+          <Marker longitude={pinRemote.lon} latitude={pinRemote.lat} {...dragging('remote')}>
             <BoardPin board="remote" />
           </Marker>
         )}

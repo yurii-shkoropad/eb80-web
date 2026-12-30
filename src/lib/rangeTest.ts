@@ -12,18 +12,8 @@ const FIND_BASE_MS = 140_000
 const SLOWEST_AIRTIME_MS = 3000
 const NO_CONTACT = 'No contact with the remote board, even with SF12. Walk closer and try again.'
 
-/** Tests each of the settings in turn. Aborting the signal stops it with an AbortError. */
-export async function runTests(
-  board: Board, list: Settings[], pings: number, events: TestEvents, signal: AbortSignal,
-) {
-  for (const settings of list) {
-    signal.throwIfAborted()
-    await testSettings(board, settings, pings, events, signal)
-  }
-  signal.throwIfAborted()
-}
-
-async function testSettings(
+/** Changes both boards to the settings and pings. Aborting the signal stops it with an AbortError. */
+export async function runTest(
   board: Board, settings: Settings, pings: number, events: TestEvents, signal: AbortSignal,
 ) {
   const run = new Date().toISOString()
@@ -41,6 +31,7 @@ async function testSettings(
   } finally {
     events.onEnd()
   }
+  signal.throwIfAborted()
 }
 
 /** False if these settings do not reach the remote board, although others do. */

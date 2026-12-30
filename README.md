@@ -41,7 +41,7 @@ set to GitHub Actions.
 4. Every stop becomes a point on the map: green for 90% or more answered, orange for
    fewer, red for none. Tap it for details. **Results** has charts of the signal and the
    answered pings against distance for each setting. **Menu → Settings** is where you
-   choose what a test tries.
+   change the radio settings and the theme.
 5. **Results → Save CSV** exports one row per ping.
 
 ## Code
