@@ -188,7 +188,7 @@ export function MapView({
         )}
         {stops.map((stop) => (
           <Marker key={stop.id} longitude={stop.position.lon} latitude={stop.position.lat}
-            anchor="bottom" offset={[0, -26]}>
+            anchor="bottom" offset={[0, -22]}>
             <button className={`stop ${qualityOf(stop.runs)}`} aria-pressed={stop.id === selected?.id}
               onClick={(e) => { e.stopPropagation(); setFollowing(false); onSelect(stop.id) }}>
               {stopLabel(stop.runs, singleSettings)}
@@ -201,7 +201,7 @@ export function MapView({
           </Marker>
         )}
         {selected && (
-          <Popup longitude={selected.position.lon} latitude={selected.position.lat} anchor="bottom" offset={60} maxWidth="290px"
+          <Popup longitude={selected.position.lon} latitude={selected.position.lat} anchor="bottom" offset={52} maxWidth="290px"
             closeOnClick={false} onClose={() => onSelect(null)}>
             <strong>{formatDistance(selected.runs[0].distance)} apart</strong>
             <ul className="runs">
@@ -226,7 +226,7 @@ export function MapView({
       {choosing && (
         <div className="map-notice row">
           <span role="status">Tap the map where {choosing === 'my' ? 'your' : 'the remote'} board is.</span>
-          <button className="btn small" onClick={onCancelChoosing}>Cancel</button>
+          <button className="btn" onClick={onCancelChoosing}>Cancel</button>
         </div>
       )}
       {failed && !loaded && <p className="map-notice">The map needs internet the first time you view a place. Tests still work.</p>}

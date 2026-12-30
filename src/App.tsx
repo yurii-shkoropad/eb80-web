@@ -24,8 +24,8 @@ const usbProblem = createPort() ? null
   : 'USB only works when the page is opened over https.'
 
 // As in style.css
-const MENU_WIDTH = 360
-const RESULTS_WIDTH = 400
+const MENU_WIDTH = 320
+const RESULTS_WIDTH = 360
 
 export function App() {
   const [rows, setRows, storageFull] = useStored<Row[]>('range-test-rows', [])
@@ -193,8 +193,8 @@ export function App() {
         <main ref={setBar} className="bar">
           <header>
             {status}
-            <button className="btn small" aria-expanded={resultsOpen} onClick={() => toggleResults(!resultsOpen)}>Results</button>
-            <button className="btn small" aria-expanded={menuOpen} onClick={() => toggleMenu(!menuOpen)}>Menu</button>
+            <button className="btn" aria-expanded={resultsOpen} onClick={() => toggleResults(!resultsOpen)}>Results</button>
+            <button className="btn" aria-expanded={menuOpen} onClick={() => toggleMenu(!menuOpen)}>Menu</button>
           </header>
           {controls}
         </main>
