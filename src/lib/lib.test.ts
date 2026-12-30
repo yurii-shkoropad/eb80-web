@@ -1,0 +1,54 @@
+import { expect, test } from 'vitest'
+import { metresBetween, placeFrom, type Position } from './place.ts'
+import { parseLine } from './protocol.ts'
+import { summarize, toCsv, type Row } from './results.ts'
+import { airtimeMs, BANDS } from './settings.ts'
+
+const at = (lat: number, lon: number): Position => ({ lat, lon, accuracy: 4.6, at: 0 })
+const place = placeFrom(at(49.84, 24.03), at(49.8427, 24.03), '', 'desk, "test"')
+const answered = { answered: true, rttMs: 2752, rssiPhone: -24.5, snrPhone: 9, rssiBase: -22.5, snrBase: 12 } as const
+const row = (run: string, ping: Row['ping']): Row => ({ time: run, run, settings: BANDS.sub.defaults, place, ping })
+
+test('airtime matches what the board reports', () => {
+  // CFG lines from the real board
+  expect(airtimeMs({ band: 'sub', sf: 12, bw: 125000, power: 14 })).toBeCloseTo(1351, -1)
+  expect(airtimeMs({ band: 'sub', sf: 7, bw: 125000, power: 14 })).toBeCloseTo(49.5, 0)
+  expect(airtimeMs({ band: '2g4', sf: 12, bw: 203125, power: 10 })).toBeCloseTo(831, -1)
+})
+
+test('distance', () => {
+  expect(metresBetween(at(49.84, 24.03), at(49.8427, 24.03))).toBeCloseTo(300, 0)
+  expect(place).toMatchObject({ distance: 300, distanceFrom: 'gps' })
+  expect(placeFrom(at(49.84, 24.03), at(49.85, 24.03), '250', '')).toMatchObject({ distance: 250, distanceFrom: 'hand' })
+  expect(placeFrom(null, at(49.85, 24.03), '', '').distance).toBeNull()
+})
+
+test('summary, newest test first', () => {
+  const [second, first] = summarize([
+    row('1', answered), row('1', { answered: false }), row('1', { ...answered, rssiPhone: -26.5 }), row('2', 'no_link'),
+  ])
+  expect(first).toMatchObject({ run: '1', sent: 3, answered: 2, rssiPhone: -25.5, noLink: false })
+  expect(second).toMatchObject({ run: '2', answered: 0, rssiPhone: null, noLink: true })
+})
+
+test('CSV', () => {
+  const lines = toCsv([row('1', answered), row('1', { answered: false })]).split('\r\n')
+  expect(lines).toHaveLength(4) // header, two rows, end of file
+  expect(lines[1]).toBe('1,1,300,gps,49.8427,24.03,5,"desk, ""test""",sub,12,125000,14,ok,2752,-24.5,9,-22.5,12')
+  expect(lines[2]).toMatch(/,lost,,,,,$/)
+})
+
+test('reads lines from the board', () => {
+  expect(parseLine('CFG,2g4,7,812500,-18,8')).toEqual({ kind: 'settings', settings: { band: '2g4', sf: 7, bw: 812500, power: -18 } })
+  expect(parseLine('PING,4,1,118,-22.5,15.0,-20.5,15.5')).toEqual({
+    kind: 'ping', ping: { answered: true, rttMs: 118, rssiPhone: -22.5, snrPhone: 15, rssiBase: -20.5, snrBase: 15.5 },
+  })
+  expect(parseLine('PING,121,0')).toEqual({ kind: 'ping', ping: { answered: false } })
+  expect(parseLine('WAIT,14')).toEqual({ kind: 'wait', seconds: 14 })
+})
+
+test('ignores damaged lines', () => {
+  expect(parseLine('PING,225,1,2751,-23.5,10.3,-21.5PING,226,1,2751,-23.5,10.3,-21.5,10.2')).toBeNull()
+  expect(parseLine('PING,225,1,2751,-23.5,10.3,-21.5')).toBeNull()
+  expect(parseLine('3,-21.5,10.0')).toBeNull()
+})

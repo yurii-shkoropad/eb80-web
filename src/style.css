@@ -1,0 +1,40 @@
+/* Made for a phone held outdoors: light background, strong contrast, large buttons. */
+:root { color-scheme: light; --ink: #111; --soft: #555; --line: #ccc; --blue: #0b57d0; --red: #b3261e; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 640px; padding: 12px 16px 48px; background: #fff; color: var(--ink);
+  font: 17px/1.4 system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 19px; margin: 0 0 8px; }
+h3 { font-size: 17px; margin: 20px 0 4px; }
+section { border-top: 1px solid var(--line); padding: 16px 0; }
+button { min-height: 48px; padding: 0 18px; font: inherit; font-weight: 600; color: var(--ink);
+  background: #fff; border: 2px solid var(--ink); border-radius: 8px; }
+button.primary { color: #fff; background: var(--blue); border-color: var(--blue); }
+button.danger { color: var(--red); border-color: var(--red); }
+button:disabled { opacity: .4; }
+button.wide { width: 100%; margin-top: 12px; }
+.message { margin: 12px 0; padding: 10px 12px; background: #eef3fd; border-radius: 8px; }
+.message.error { background: #fdecea; color: var(--red); font-weight: 600; }
+.live { position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 0; z-index: 1; }
+.live p { margin: 4px 0 0; font-size: 15px; color: var(--soft); }
+.distance { font-size: 34px; font-weight: 700; display: flex; align-items: baseline; gap: 12px; }
+.distance small { font-size: 14px; font-weight: 400; color: var(--soft); }
+dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 4px 0 0; }
+dt { font-size: 13px; color: var(--soft); }
+dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+dd small { display: block; font-weight: 400; color: var(--soft); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+label { display: block; font-size: 15px; margin-top: 8px; }
+.grid label { margin: 0; }
+input:not([type=checkbox]), select { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 0 10px;
+  font: inherit; font-size: 17px; background: #fff; color: var(--ink); border: 1px solid #777; border-radius: 8px; }
+label.tick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font-size: 17px; }
+label.tick input { width: 24px; height: 24px; }
+.hint { margin: 6px 0; font-size: 15px; color: var(--soft); }
+.row { display: flex; gap: 12px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin-top: 12px; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px 8px 0; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+pre { max-height: 300px; overflow: auto; font-size: 13px; }
+summary { min-height: 44px; }

@@ -1,0 +1,43 @@
+import type { Band, Settings } from './settings.ts'
+
+export type PingReport =
+  | { answered: false }
+  | {
+      answered: true
+      rttMs: number
+      rssiPhone: number
+      snrPhone: number
+      rssiBase: number
+      snrBase: number
+    }
+
+type Report =
+  | { kind: 'settings'; settings: Settings }
+  | { kind: 'ping'; ping: PingReport }
+  | { kind: 'wait'; seconds: number }
+
+const NUMBER = String.raw`(-?\d+(?:\.\d)?)`
+const SETTINGS = /^CFG,(sub|2g4),(\d+),(\d+),(-?\d+),\d+$/
+const LOST_PING = /^PING,\d+,0$/
+const ANSWERED_PING = new RegExp(`^PING,\\d+,1,(\\d+),${NUMBER},${NUMBER},${NUMBER},${NUMBER}$`)
+const WAIT = /^WAIT,(\d+)$/
+
+/**
+ * Reads a line from the board, see the output section of session.cpp. Lines that do
+ * not match exactly are ignored, so damaged data never ends up in the results.
+ */
+export function parseLine(line: string): Report | null {
+  let match = SETTINGS.exec(line)
+  if (match) {
+    const [, band, sf, bw, power] = match
+    return { kind: 'settings', settings: { band: band as Band, sf: Number(sf), bw: Number(bw), power: Number(power) } }
+  }
+  if (LOST_PING.test(line)) return { kind: 'ping', ping: { answered: false } }
+  match = ANSWERED_PING.exec(line)
+  if (match) {
+    const [rttMs, rssiPhone, snrPhone, rssiBase, snrBase] = match.slice(1).map(Number)
+    return { kind: 'ping', ping: { answered: true, rttMs, rssiPhone, snrPhone, rssiBase, snrBase } }
+  }
+  match = WAIT.exec(line)
+  return match && { kind: 'wait', seconds: Number(match[1]) }
+}
