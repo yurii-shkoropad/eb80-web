@@ -39,7 +39,7 @@ set to GitHub Actions.
    Then walk away, stop, and tap **Start test**. Both pins can be dragged on the map. If you
    move **Me** by hand, it stops following GPS until you tap **Use GPS** or the crosshair.
 4. Every stop becomes a point on the map: green for 90% or more answered, orange for
-   fewer, red for none. Tap it for details. **Results** has charts of the signal and the
+   fewer, red for none. Tap it for details or to delete tests. **Results** has charts of the signal and the
    answered pings against distance for each setting. **Menu → Settings** is where you
    change the radio settings and the theme.
 5. **Results → Save CSV** exports one row per ping.

@@ -14,7 +14,7 @@ import { useSize } from './hooks/useSize.ts'
 import { useStored } from './hooks/useStored.ts'
 import { useTheme } from './hooks/useTheme.ts'
 import { describePosition, placeFrom, type Position } from './lib/place.ts'
-import { summarize, type Row } from './lib/results.ts'
+import { summarize, type Row, type Summary } from './lib/results.ts'
 import { DEFAULT_PLAN, describe, type TestPlan } from './lib/settings.ts'
 import { groupStops } from './lib/stops.ts'
 import { createPort } from './usb/createPort.ts'
@@ -61,7 +61,7 @@ export function App() {
   const summaries = useMemo(() => summarize(rows), [rows])
   const shown = useMemo(() => summaries.filter((s) => !filter || describe(s.settings) === filter), [summaries, filter])
   const stops = useMemo(() => groupStops(shown), [shown])
-  const selected = stops.find((s) => s.id === selectedId) ?? null
+  const selected = stops.find((s) => s.runs.some((r) => r.run === selectedId)) ?? null
 
   const wide = useMediaQuery('(min-width: 720px)')
   const roomy = useMediaQuery('(min-width: 1100px)') // enough for both panels and the map
@@ -157,8 +157,23 @@ export function App() {
     setFilter('')
   }
 
+  async function deleteRuns(runs: Summary[]) {
+    const one = runs.length === 1
+    if (!await ask({
+      title: one ? 'Delete this test?' : `Delete ${runs.length} tests?`,
+      text: `${one ? describe(runs[0].settings) : 'All tests shown at this place'} will be deleted from this device. This cannot be undone.`,
+      action: 'Delete',
+      danger: true,
+    })) return
+    const deleted = new Set(runs.map((r) => r.run))
+    const left = summaries.filter((s) => !deleted.has(s.run))
+    setRows((old) => old.filter((row) => !deleted.has(row.run)))
+    setSelectedId(selected?.runs.find((r) => !deleted.has(r.run))?.run ?? null) // keep the others here open
+    if (!left.some((s) => describe(s.settings) === filter)) setFilter('')
+  }
+
   function selectRun(run: string) {
-    setSelectedId(stops.find((s) => s.runs.some((r) => r.run === run))?.id ?? null)
+    setSelectedId(run)
     closeOnPhone()
   }
 
@@ -172,7 +187,13 @@ export function App() {
       <LiveStats distance={place.distance} positionStatus={my ? describePosition(my) : gps.status}
         lastAnswer={test.lastAnswer} counts={test.counts} />
       {test.running ? (
-        <button className="btn stop-test" onClick={test.stop}>Stop</button>
+        <>
+          <div className="progress">
+            <progress aria-label="Pings done" value={test.counts.sent} max={plan.pings} />
+            <span>{test.counts.sent}/{plan.pings}</span>
+          </div>
+          <button className="btn stop-test" onClick={test.stop}>Stop</button>
+        </>
       ) : test.connected ? (
         <button className="btn primary" onClick={() => void start()}>Start test</button>
       ) : (
@@ -186,7 +207,7 @@ export function App() {
   return (
     <>
       <MapView dark={theme === 'dark'} my={my} remote={remote} stops={stops} singleSettings={filter !== ''} selected={selected}
-        onSelect={setSelectedId} onLocate={locate}
+        onSelect={setSelectedId} canDelete={!test.running} onDelete={(runs) => void deleteRuns(runs)} onLocate={locate}
         choosing={choosing} onPlace={placeBoard} onCancelChoosing={() => setChoosing(null)} padding={padding} />
 
       {!wide && (

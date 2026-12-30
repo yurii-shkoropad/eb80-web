@@ -80,15 +80,13 @@ export function useRangeTest(getPlace: () => Place, addRow: (row: Row) => void) 
     if (!board.current) return
     const controller = new AbortController()
     stopper.current = controller
+    setCounts({ sent: 0, answered: 0 })
     setRunning(true)
     const screenLock = await navigator.wakeLock?.request('screen').catch(() => null) // keep the screen on
     try {
       await runTest(board.current, wanted, pings, {
         onStatus: (text) => setMessage({ text }),
-        onStart: (run, tested) => {
-          setCounts({ sent: 0, answered: 0 })
-          recording.current = { run, settings: tested }
-        },
+        onStart: (run, tested) => { recording.current = { run, settings: tested } },
         onEnd: () => { recording.current = null },
         onNoLink: (run, tested) => record(run, tested, 'no_link'),
       }, controller.signal)

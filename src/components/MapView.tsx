@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import { Layer, Map, Marker, NavigationControl, Popup, Source, type MapRef, type MarkerDragEvent } from 'react-map-gl/maplibre'
 import { formatDistance, type Position } from '../lib/place.ts'
+import type { Summary } from '../lib/results.ts'
 import { qualityOf, stopLabel, type Stop } from '../lib/stops.ts'
 import { BoardPin } from './BoardPin.tsx'
 import { MapButtons } from './MapButtons.tsx'
@@ -43,6 +44,8 @@ interface Props {
   singleSettings: boolean // all stops show the same settings
   selected: Stop | null
   onSelect(id: string | null): void
+  canDelete: boolean
+  onDelete(runs: Summary[]): void
   onLocate(): void
   choosing: BoardName | null // the next tap on the map sets the position of this board
   onPlace(board: BoardName, lat: number, lon: number): void
@@ -51,7 +54,7 @@ interface Props {
 }
 
 export function MapView({
-  dark, my, remote, stops, singleSettings, selected, onSelect, onLocate, choosing, onPlace, onCancelChoosing, padding,
+  dark, my, remote, stops, singleSettings, selected, onSelect, canDelete, onDelete, onLocate, choosing, onPlace, onCancelChoosing, padding,
 }: Props) {
   const map = useRef<MapRef>(null)
   const [loaded, setLoaded] = useState(false)
@@ -216,10 +219,17 @@ export function MapView({
         {selected && (
           <Popup longitude={selected.position.lon} latitude={selected.position.lat} anchor="bottom" offset={52} maxWidth="290px"
             closeOnClick={false} onClose={() => onSelect(null)}>
-            <strong>{formatDistance(selected.runs[0].distance)} apart</strong>
+            <strong>{selected.runs[0].distance === null ? 'Distance not known' : `${formatDistance(selected.runs[0].distance)} apart`}</strong>
             <ul className="runs">
-              {selected.runs.map((run) => <li key={run.run}><RunDetails run={run} /></li>)}
+              {selected.runs.map((run) => (
+                <li key={run.run}><RunDetails run={run} canDelete={canDelete} onDelete={() => onDelete([run])} /></li>
+              ))}
             </ul>
+            {selected.runs.length > 1 && (
+              <button className="btn danger" disabled={!canDelete} onClick={() => onDelete(selected.runs)}>
+                Delete all {selected.runs.length} tests here
+              </button>
+            )}
           </Popup>
         )}
       </Map>

@@ -82,6 +82,12 @@ h1 { font-size: 16px; letter-spacing: -.01em; }
 .stats dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stats dd .muted { font-size: 12px; font-weight: 400; }
 
+.progress { display: flex; align-items: center; gap: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+progress { flex: 1; height: 8px; border: 0; border-radius: 99px; overflow: hidden; appearance: none; background: var(--border); }
+progress::-webkit-progress-bar { background: var(--border); }
+progress::-webkit-progress-value { border-radius: 99px; background: var(--accent); transition: inline-size .2s; }
+progress::-moz-progress-bar { background: var(--accent); }
+
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
 .btn {
@@ -157,7 +163,11 @@ th, td { padding: 5px 6px 5px 0; text-align: left; white-space: nowrap; }
 td { border-top: 1px solid var(--border); }
 
 .runs li { padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
-.run-head { display: flex; justify-content: space-between; gap: 8px; }
+.run { display: flex; justify-content: space-between; gap: 8px; }
+.run-side { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 4px; }
+.delete { width: 32px; height: 32px; margin: 0 -6px -4px 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.delete:hover:enabled { background: var(--hover); color: light-dark(#b91c1c, #fca5a5); }
+.delete svg { display: block; width: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .badge { flex: none; align-self: start; padding: 0 7px; border-radius: 99px; color: #fff; font-weight: 600; }
 .good { background: var(--good); }
 .weak { background: var(--weak); }
@@ -203,6 +213,7 @@ dialog::backdrop { background: #0b0f1780; backdrop-filter: blur(2px); animation:
 .pin.remote span { right: calc(100% + 7px); left: auto; } /* both names can be read when the boards are together */
 .maplibregl-popup-content { max-height: 260px; padding: 12px 14px; overflow-y: auto; border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 .maplibregl-popup-content .runs { margin-top: 6px; }
+.maplibregl-popup-content .btn { width: 100%; }
 .maplibregl-popup-content .maplibregl-popup-close-button { width: 32px; height: 32px; font-size: 20px; }
 .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--surface); }
 .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--surface); }
