@@ -17,7 +17,7 @@ const LOG_LINES = 200
 
 /** Connection to the board and the test in progress. */
 export function useRangeTest(getPlace: () => Place, addRow: (row: Row) => void) {
-  const [message, setMessage] = useState<Message>({ text: 'Plug the board into the phone, then tap Connect.' })
+  const [message, setMessage] = useState<Message>({ text: 'Plug a board in over USB, then connect.' })
   const [connected, setConnected] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [running, setRunning] = useState(false)
@@ -54,7 +54,7 @@ export function useRangeTest(getPlace: () => Place, addRow: (row: Row) => void) 
           board.current = null
           setConnected(false)
           setMessage(error
-            ? { text: 'The board was disconnected. Plug it in and tap Connect.', error: true }
+            ? { text: 'The board was disconnected. Plug it in and connect again.', error: true }
             : { text: 'Disconnected.' })
         },
       })
@@ -92,7 +92,7 @@ export function useRangeTest(getPlace: () => Place, addRow: (row: Row) => void) 
         onEnd: () => { recording.current = null },
         onNoLink: (run, tested) => record(run, tested, 'no_link'),
       }, controller.signal)
-      setMessage({ text: 'Finished. Results are saved on this phone.' })
+      setMessage({ text: 'Finished. Results are saved on this device.' })
       navigator.vibrate?.(300)
     } catch (error) {
       if (controller.signal.aborted) setMessage({ text: 'Stopped.' })

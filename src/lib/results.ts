@@ -1,4 +1,4 @@
-import type { Place } from './place.ts'
+import type { Place, Position } from './place.ts'
 import type { PingReport } from './protocol.ts'
 import type { Settings } from './settings.ts'
 
@@ -16,6 +16,7 @@ export interface Summary {
   time: string
   settings: Settings
   distance: number | null
+  position: Position | null
   sent: number
   answered: number
   noLink: boolean
@@ -41,6 +42,7 @@ export function summarize(rows: Row[]): Summary[] {
       time: first.time,
       settings: first.settings,
       distance: first.place.distance,
+      position: first.place.position,
       sent: pings.length,
       answered: answered.length,
       noLink: first.ping === 'no_link',

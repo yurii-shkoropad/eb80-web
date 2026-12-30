@@ -7,6 +7,9 @@ boards must run the `range` program of the firmware project.
 React, TypeScript and Vite. No server is needed: results stay in the browser until you
 export them as CSV.
 
+The map is [MapLibre](https://maplibre.org) with free [OpenFreeMap](https://openfreemap.org)
+data, no key needed. Parts of the map you have looked at stay available without internet.
+
 ## Commands
 
 ```bash
@@ -31,8 +34,11 @@ set to GitHub Actions.
 
 1. Leave one board, the base, on a power bank. Plug the other into the phone.
 2. Tap **Connect board** and allow USB and location.
-3. Next to the base, tap **Base is here**, then walk away, stop, and run a test.
-4. **Save CSV** exports one row per ping.
+3. Next to the base, tap **Base is here**, then walk away, stop, and tap **Start test**.
+4. Every stop becomes a point on the map: green for 90% or more answered, orange for
+   fewer, red for none. Tap it for details. **More → Results** can show the signal of one
+   setting instead.
+5. **More → Results → Save CSV** exports one row per ping.
 
 ## Code
 

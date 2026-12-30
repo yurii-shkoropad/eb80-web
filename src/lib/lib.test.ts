@@ -2,7 +2,8 @@ import { expect, test } from 'vitest'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
 import { summarize, toCsv, type Row } from './results.ts'
-import { airtimeMs, BANDS } from './settings.ts'
+import { airtimeMs, BANDS, DEFAULT_PLAN, describePlan, plannedSettings } from './settings.ts'
+import { groupStops, qualityOf, stopLabel } from './stops.ts'
 
 const at = (lat: number, lon: number): Position => ({ lat, lon, accuracy: 4.6, at: 0 })
 const place = placeFrom(at(49.84, 24.03), at(49.8427, 24.03), '', 'desk, "test"')
@@ -51,4 +52,20 @@ test('ignores damaged lines', () => {
   expect(parseLine('PING,225,1,2751,-23.5,10.3,-21.5PING,226,1,2751,-23.5,10.3,-21.5,10.2')).toBeNull()
   expect(parseLine('PING,225,1,2751,-23.5,10.3,-21.5')).toBeNull()
   expect(parseLine('3,-21.5,10.0')).toBeNull()
+})
+
+test('groups tests made at the same place into one stop', () => {
+  const tests = summarize([row('1', answered), row('2', 'no_link'),
+    { ...row('3', answered), place: placeFrom(null, at(49.85, 24.03), '', '') },
+    { ...row('4', answered), place: placeFrom(null, null, '50', '') }]) // no GPS, not on the map
+  const stops = groupStops(tests)
+  expect(stops.map((s) => [s.id, s.runs.map((r) => r.run)])).toEqual([['1', ['2', '1']], ['3', ['3']]])
+  expect(qualityOf(stops[0].runs)).toBe('weak')
+  expect(stopLabel(stops[0].runs, false)).toBe('50%')
+  expect(stopLabel(stops[1].runs, true)).toMatch(/^-2\d dBm$/)
+})
+
+test('describes what will be tested', () => {
+  expect(plannedSettings(DEFAULT_PLAN)).toHaveLength(5)
+  expect(describePlan({ ...DEFAULT_PLAN, mode: 'one' })).toBe('869 MHz, SF12, 125 kHz, 14 dBm, 10 pings, about 40 s')
 })
