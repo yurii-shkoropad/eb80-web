@@ -15,6 +15,8 @@ const LVIV = { longitude: 24.03, latitude: 49.84, zoom: 12 }
 const TILT = 50
 const CLOSE_ZOOM = 16
 
+export type Choosing = 'base' | 'me'
+
 interface Props {
   base: Position | null
   here: Position | null
@@ -23,14 +25,14 @@ interface Props {
   selected: Stop | null
   onSelect(id: string | null): void
   onLocate(): void
-  choosingBase: boolean // the next tap on the map is the base
-  onChooseBase(lat: number, lon: number): void
+  choosing: Choosing | null // the next tap on the map sets this position
+  onChoose(lat: number, lon: number): void
   onCancelChoosing(): void
   padding: MapPadding
 }
 
 export function MapView({
-  base, here, stops, singleSettings, selected, onSelect, onLocate, choosingBase, onChooseBase, onCancelChoosing, padding,
+  base, here, stops, singleSettings, selected, onSelect, onLocate, choosing, onChoose, onCancelChoosing, padding,
 }: Props) {
   const map = useRef<MapRef>(null)
   const dark = useMediaQuery('(prefers-color-scheme: dark)')
@@ -48,18 +50,18 @@ export function MapView({
   }
 
   useEffect(() => {
-    if (!loaded || !following || choosingBase || !here || !map.current) return
+    if (!loaded || !following || choosing || !here || !map.current) return
     if (map.current.isMoving()) return // finish the move, the next position comes soon
     move({
       center: [here.lon, here.lat],
       ...(!zoomedIn.current && { zoom: CLOSE_ZOOM }),
     })
     zoomedIn.current = true
-  }, [loaded, following, choosingBase, here])
+  }, [loaded, following, choosing, here])
 
   // From above, because a tap on a tilted building would land on the ground behind it
   useEffect(() => {
-    if (!loaded || !choosingBase) return
+    if (!loaded || !choosing) return
     const before = pitch.current
     pitch.current = 0
     move({})
@@ -71,7 +73,7 @@ export function MapView({
       move({})
     }
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new callback must not restart choosing
-  }, [loaded, choosingBase])
+  }, [loaded, choosing])
 
   const target = selected?.position
   useEffect(() => { // below the middle, to leave room for the details above it
@@ -104,7 +106,7 @@ export function MapView({
   }
 
   return (
-    <div className={choosingBase ? 'map choosing' : 'map'} style={{ '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
+    <div className={choosing ? 'map choosing' : 'map'} style={{ '--map-left': `${padding.left}px`, '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
       <Map
         ref={map}
         mapLib={maplibre}
@@ -119,8 +121,8 @@ export function MapView({
           if (e.originalEvent) pitch.current = e.viewState.pitch // tilted by hand
           setTilted(e.viewState.pitch > 5)
         }}
-        cursor={choosingBase ? 'crosshair' : undefined}
-        onClick={({ lngLat }) => (choosingBase ? onChooseBase(lngLat.lat, lngLat.lng) : onSelect(null))}
+        cursor={choosing ? 'crosshair' : undefined}
+        onClick={({ lngLat }) => (choosing ? onChoose(lngLat.lat, lngLat.lng) : onSelect(null))}
       >
         <NavigationControl position="top-right" visualizePitch />
         {/* The light style has 3D buildings, the dark one only flat ones */}
@@ -160,7 +162,8 @@ export function MapView({
         ))}
         {here && (
           <Marker longitude={here.lon} latitude={here.lat}>
-            <div className="here-marker" role="img" aria-label="You are here" />
+            <div className={here.onMap ? 'here-marker by-hand' : 'here-marker'} role="img"
+              aria-label={here.onMap ? 'Your position, set on the map' : 'You are here'} />
           </Marker>
         )}
         {selected && (
@@ -186,9 +189,9 @@ export function MapView({
           {tilted ? '2D' : '3D'}
         </button>
       </div>
-      {choosingBase && (
+      {choosing && (
         <div className="map-notice row">
-          <span role="status">Tap the map where the base is.</span>
+          <span role="status">{choosing === 'base' ? 'Tap the map where the base is.' : 'Tap the map where you are.'}</span>
           <button className="btn small" onClick={onCancelChoosing}>Cancel</button>
         </div>
       )}

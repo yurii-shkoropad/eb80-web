@@ -21,6 +21,7 @@ test('distance', () => {
   expect(metresBetween(at(49.84, 24.03), at(49.8427, 24.03))).toBeCloseTo(300, 0)
   expect(place).toMatchObject({ distance: 300, distanceFrom: 'gps' })
   expect(placeFrom(at(49.84, 24.03), at(49.85, 24.03), '250', '')).toMatchObject({ distance: 250, distanceFrom: 'hand' })
+  expect(placeFrom(at(49.84, 24.03), { ...at(49.8427, 24.03), onMap: true }, '', '')).toMatchObject({ distance: 300, distanceFrom: 'map' })
   expect(placeFrom(null, at(49.85, 24.03), '', '').distance).toBeNull()
 })
 
@@ -37,6 +38,8 @@ test('CSV', () => {
   expect(lines).toHaveLength(4) // header, two rows, end of file
   expect(lines[1]).toBe('1,1,300,gps,49.8427,24.03,5,"desk, ""test""",sub,12,125000,14,ok,2752,-24.5,9,-22.5,12')
   expect(lines[2]).toMatch(/,lost,,,,,$/)
+  const onMap = { ...row('1', answered), place: placeFrom(at(49.84, 24.03), { ...at(49.8427, 24.03), onMap: true }, '', '') }
+  expect(toCsv([onMap])).toContain(',300,map,49.8427,24.03,,') // no GPS accuracy
 })
 
 test('reads lines from the board', () => {

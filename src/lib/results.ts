@@ -63,7 +63,7 @@ const COLUMNS: [string, (row: Row) => Cell][] = [
   ['distance_from', (r) => r.place.distanceFrom],
   ['lat', (r) => r.place.position?.lat],
   ['lon', (r) => r.place.position?.lon],
-  ['gps_accuracy_m', (r) => r.place.position && Math.round(r.place.position.accuracy)],
+  ['gps_accuracy_m', ({ place: { position } }) => position && !position.onMap ? Math.round(position.accuracy) : null],
   ['note', (r) => r.place.note],
   ['band', (r) => r.settings.band],
   ['sf', (r) => r.settings.sf],

@@ -34,12 +34,13 @@ set to GitHub Actions.
 
 1. Leave one board, the base, on a power bank. Plug the other into the phone.
 2. Tap **Connect board** and allow USB and location.
-3. Next to the base, tap **Base is here**, or tap **Choose on map** and point to it. Then
-   walk away, stop, and tap **Start test**.
+3. Next to the base, tap **Menu → Positions → Base is here**, or **Choose on map** and point
+   to it. Then walk away, stop, and tap **Start test**. Without GPS, your own position can
+   be chosen on the map too.
 4. Every stop becomes a point on the map: green for 90% or more answered, orange for
-   fewer, red for none. Tap it for details. **More → Results** can show the signal of one
+   fewer, red for none. Tap it for details. **Menu → Results** can show the signal of one
    setting instead.
-5. **More → Results → Save CSV** exports one row per ping.
+5. **Menu → Results → Save CSV** exports one row per ping.
 
 ## Code
 

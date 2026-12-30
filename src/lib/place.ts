@@ -3,16 +3,13 @@ export interface Position {
   lon: number
   accuracy: number // metres
   at: number // ms since 1970
-}
-
-export interface Base extends Position {
   onMap?: boolean // chosen on the map, not measured by GPS
 }
 
 /** Where a ping was sent from. */
 export interface Place {
   distance: number | null // metres from the base
-  distanceFrom: 'gps' | 'hand' | null
+  distanceFrom: 'gps' | 'map' | 'hand' | null // map: at least one end was chosen on the map
   position: Position | null
   note: string
 }
@@ -27,17 +24,20 @@ export function metresBetween(a: Position, b: Position) {
   return 2 * EARTH_RADIUS * Math.asin(Math.sqrt(h))
 }
 
-/** A distance typed by hand wins over GPS. */
+/** A distance typed by hand wins over the positions. */
 export function placeFrom(
   base: Position | null, here: Position | null, byHand: string, note: string,
 ): Place {
   const common = { position: here, note: note.trim() }
   if (byHand !== '') return { ...common, distance: Number(byHand), distanceFrom: 'hand' }
   if (base && here) {
-    return { ...common, distance: Math.round(metresBetween(base, here)), distanceFrom: 'gps' }
+    const distanceFrom = base.onMap || here.onMap ? 'map' : 'gps'
+    return { ...common, distance: Math.round(metresBetween(base, here)), distanceFrom }
   }
   return { ...common, distance: null, distanceFrom: null }
 }
+
+export const describePosition = (p: Position) => (p.onMap ? 'set on the map' : `GPS ±${Math.round(p.accuracy)} m`)
 
 export function formatDistance(metres: number | null) {
   if (metres === null) return '–'
