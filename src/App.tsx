@@ -191,11 +191,7 @@ export function App() {
 
       {!wide && (
         <main ref={setBar} className="bar">
-          <header>
-            {status}
-            <button className="btn" aria-expanded={resultsOpen} onClick={() => toggleResults(!resultsOpen)}>Results</button>
-            <button className="btn" aria-expanded={menuOpen} onClick={() => toggleMenu(!menuOpen)}>Menu</button>
-          </header>
+          {status}
           {controls}
         </main>
       )}

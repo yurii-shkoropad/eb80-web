@@ -6,6 +6,7 @@ import { Layer, Map, Marker, NavigationControl, Popup, Source, type MapRef, type
 import { formatDistance, type Position } from '../lib/place.ts'
 import { qualityOf, stopLabel, type Stop } from '../lib/stops.ts'
 import { BoardPin } from './BoardPin.tsx'
+import { MapButtons } from './MapButtons.tsx'
 import { RunDetails } from './RunDetails.tsx'
 
 maplibre.setWorkerUrl(workerUrl)
@@ -159,7 +160,19 @@ export function MapView({
         cursor={choosing ? 'crosshair' : undefined}
         onClick={({ lngLat }) => (choosing ? onPlace(choosing, lngLat.lat, lngLat.lng) : onSelect(null))}
       >
-        <NavigationControl position="top-right" visualizePitch />
+        <NavigationControl position="bottom-right" visualizePitch />
+        <MapButtons>
+          <button title="My GPS position" aria-label="My GPS position" aria-pressed={following && !!my} onClick={locate}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
+          </button>
+          <button title="Show all results" aria-label="Show all results" disabled={!stops.length && !remote} onClick={() => showAll()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+          </button>
+          <button title={tilted ? 'View from above' : 'View in 3D'}
+            onClick={() => { pitch.current = tilted ? 0 : TILT; move({}) }}>
+            {tilted ? '2D' : '3D'}
+          </button>
+        </MapButtons>
         {/* The light style has 3D buildings, the dark one only flat ones */}
         {loaded && dark && darkReady && (
           <Layer id="dark-building-3d" type="fill-extrusion" source="openmaptiles" source-layer="building" minzoom={14}
@@ -211,18 +224,6 @@ export function MapView({
         )}
       </Map>
 
-      <div className="map-buttons">
-        <button title="My GPS position" aria-label="My GPS position" aria-pressed={following && !!my} onClick={locate}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
-        </button>
-        <button title="Show all results" aria-label="Show all results" disabled={!stops.length && !remote} onClick={() => showAll()}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
-        </button>
-        <button title={tilted ? 'View from above' : 'View in 3D'}
-          onClick={() => { pitch.current = tilted ? 0 : TILT; move({}) }}>
-          {tilted ? '2D' : '3D'}
-        </button>
-      </div>
       {choosing && (
         <div className="map-notice row">
           <span role="status">Tap the map where {choosing === 'my' ? 'your' : 'the remote'} board is.</span>
