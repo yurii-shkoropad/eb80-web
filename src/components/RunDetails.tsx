@@ -16,8 +16,8 @@ export function RunDetails({ run }: { run: Summary }) {
       </div>
       {run.answered > 0 && (
         <div className="muted">
-          Phone {signal(run.rssiPhone, run.snrPhone)}<br />
-          Base {signal(run.rssiBase, run.snrBase)}
+          My board {signal(run.rssiPhone, run.snrPhone)}<br />
+          Remote {signal(run.rssiBase, run.snrBase)}
         </div>
       )}
     </>

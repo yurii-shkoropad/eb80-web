@@ -64,7 +64,7 @@ export class Board {
     await this.ask('info', 'RANGE,', 3)
   }
 
-  /** Changes the settings of both boards. False if the base did not follow. */
+  /** Changes the settings of both boards. False if the remote one did not follow. */
   async change({ band, sf, bw, power }: Settings) {
     return (await this.ask(`set ${band} ${sf} ${bw} ${power}`, 'SET,', 60)) === 'SET,ok'
   }

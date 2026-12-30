@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { axisTicks, pointsByDistance, sharedAxes } from './chart.ts'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
 import { summarize, toCsv, type Row } from './results.ts'
@@ -6,7 +7,7 @@ import { airtimeMs, BANDS, DEFAULT_PLAN, describePlan, plannedSettings } from '.
 import { groupStops, qualityOf, stopLabel } from './stops.ts'
 
 const at = (lat: number, lon: number): Position => ({ lat, lon, accuracy: 4.6, at: 0 })
-const place = placeFrom(at(49.84, 24.03), at(49.8427, 24.03), '', 'desk, "test"')
+const place = placeFrom(at(49.8427, 24.03), at(49.84, 24.03), '', 'desk, "test"')
 const answered = { answered: true, rttMs: 2752, rssiPhone: -24.5, snrPhone: 9, rssiBase: -22.5, snrBase: 12 } as const
 const row = (run: string, ping: Row['ping']): Row => ({ time: run, run, settings: BANDS.sub.defaults, place, ping })
 
@@ -21,8 +22,8 @@ test('distance', () => {
   expect(metresBetween(at(49.84, 24.03), at(49.8427, 24.03))).toBeCloseTo(300, 0)
   expect(place).toMatchObject({ distance: 300, distanceFrom: 'gps' })
   expect(placeFrom(at(49.84, 24.03), at(49.85, 24.03), '250', '')).toMatchObject({ distance: 250, distanceFrom: 'hand' })
-  expect(placeFrom(at(49.84, 24.03), { ...at(49.8427, 24.03), onMap: true }, '', '')).toMatchObject({ distance: 300, distanceFrom: 'map' })
-  expect(placeFrom(null, at(49.85, 24.03), '', '').distance).toBeNull()
+  expect(placeFrom({ ...at(49.8427, 24.03), onMap: true }, at(49.84, 24.03), '', '')).toMatchObject({ distance: 300, distanceFrom: 'map' })
+  expect(placeFrom(at(49.85, 24.03), null, '', '').distance).toBeNull()
 })
 
 test('summary, newest test first', () => {
@@ -38,7 +39,7 @@ test('CSV', () => {
   expect(lines).toHaveLength(4) // header, two rows, end of file
   expect(lines[1]).toBe('1,1,300,gps,49.8427,24.03,5,"desk, ""test""",sub,12,125000,14,ok,2752,-24.5,9,-22.5,12')
   expect(lines[2]).toMatch(/,lost,,,,,$/)
-  const onMap = { ...row('1', answered), place: placeFrom(at(49.84, 24.03), { ...at(49.8427, 24.03), onMap: true }, '', '') }
+  const onMap = { ...row('1', answered), place: placeFrom({ ...at(49.8427, 24.03), onMap: true }, at(49.84, 24.03), '', '') }
   expect(toCsv([onMap])).toContain(',300,map,49.8427,24.03,,') // no GPS accuracy
 })
 
@@ -59,7 +60,7 @@ test('ignores damaged lines', () => {
 
 test('groups tests made at the same place into one stop', () => {
   const tests = summarize([row('1', answered), row('2', 'no_link'),
-    { ...row('3', answered), place: placeFrom(null, at(49.85, 24.03), '', '') },
+    { ...row('3', answered), place: placeFrom(at(49.85, 24.03), null, '', '') },
     { ...row('4', answered), place: placeFrom(null, null, '50', '') }]) // no GPS, not on the map
   const stops = groupStops(tests)
   expect(stops.map((s) => [s.id, s.runs.map((r) => r.run)])).toEqual([['1', ['2', '1']], ['3', ['3']]])
@@ -70,5 +71,23 @@ test('groups tests made at the same place into one stop', () => {
 
 test('describes what will be tested', () => {
   expect(plannedSettings(DEFAULT_PLAN)).toHaveLength(5)
-  expect(describePlan({ ...DEFAULT_PLAN, mode: 'one' })).toBe('869 MHz, SF12, 125 kHz, 14 dBm, 10 pings, about 40 s')
+  expect(describePlan({ ...DEFAULT_PLAN, list: DEFAULT_PLAN.list.slice(0, 2) })).toBe('869 MHz, SF12, 125 kHz, 14 dBm, 10 pings, about 40 s')
+})
+
+test('chart points join tests at about the same distance', () => {
+  const run = (id: string, metres: string, ping: Row['ping']) => ({ ...row(id, ping), place: placeFrom(null, null, metres, '') })
+  const points = pointsByDistance(summarize([
+    run('1', '500', 'no_link'), run('2', '110', answered), run('3', '100', answered), run('3', '100', { answered: false }),
+    run('4', '', answered), // no distance
+  ]))
+  expect(points).toMatchObject([
+    { distance: 100, tests: 2, sent: 3, answered: 2, rssiMy: -24.5, rssiRemote: -22.5 },
+    { distance: 500, tests: 1, answered: 0, rssiMy: null },
+  ])
+  expect(sharedAxes(points)).toEqual({ distance: [0, 200, 400, 600], signal: [-28, -26, -24, -22, -20] })
+})
+
+test('axis values are round and cover the data', () => {
+  expect(axisTicks(0, 1290, 4)).toEqual([0, 500, 1000, 1500])
+  expect(axisTicks(-121, -60, 3)).toEqual([-150, -100, -50])
 })

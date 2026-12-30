@@ -1,14 +1,14 @@
 import { describePosition, formatDistance, type Position } from '../lib/place.ts'
-import type { Choosing } from './MapView.tsx'
+import type { BoardName } from './MapView.tsx'
 import { Section } from './Section.tsx'
 
 interface Props {
-  base: Position | null
-  me: Position | null
+  my: Position | null
+  remote: Position | null
   gpsStatus: string
-  onBaseIsHere(): void
-  onChoose(what: Choosing): void
-  onUseGps(): void
+  onChoose(board: BoardName): void
+  onFollowGps(): void // my board
+  onSetFromGps(): void // remote board
   distanceByHand: string
   onDistanceByHand(value: string): void
   note: string
@@ -16,28 +16,29 @@ interface Props {
 }
 
 export function PositionsSection(props: Props) {
-  const { base, me, distanceByHand, note } = props
-  const mine = me ? describePosition(me) : props.gpsStatus
+  const { my, remote, distanceByHand, note } = props
+  const myStatus = my ? describePosition(my) : props.gpsStatus
   const summary = distanceByHand !== '' ? `Distance by hand: ${formatDistance(Number(distanceByHand))}`
-    : `Base ${base ? 'set' : 'not set'} · You: ${mine}`
+    : `Mine: ${myStatus} · Remote: ${remote ? describePosition(remote) : 'not set'}`
   return (
     <Section title="Positions" summary={summary}>
+      <p className="hint">You can also drag the pins on the map.</p>
       <div>
-        <h2>Base</h2>
-        <p className="hint">
-          {base ? `${new Date(base.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}, ${describePosition(base)}` : 'Not set'}
-        </p>
+        <h2>My board (connected to this device)</h2>
+        <p className="hint">{my?.onMap ? 'Set on the map. Set it again when you move.' : myStatus}</p>
         <div className="row">
-          <button className="btn" onClick={props.onBaseIsHere}>Base is here</button>
-          <button className="btn" onClick={() => props.onChoose('base')}>Choose on map</button>
+          {my?.onMap && <button className="btn" onClick={props.onFollowGps}>Use GPS</button>}
+          <button className="btn" onClick={() => props.onChoose('my')}>Choose on map</button>
         </div>
       </div>
       <div>
-        <h2>You</h2>
-        <p className="hint">{me?.onMap ? 'Set on the map. Set it again when you move.' : mine}</p>
+        <h2>Remote board</h2>
+        <p className="hint">
+          {remote ? `${new Date(remote.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}, ${describePosition(remote)}` : 'Not set'}
+        </p>
         <div className="row">
-          {me?.onMap && <button className="btn" onClick={props.onUseGps}>Use GPS</button>}
-          <button className="btn" onClick={() => props.onChoose('me')}>Choose on map</button>
+          <button className="btn" onClick={props.onSetFromGps}>It is here</button>
+          <button className="btn" onClick={() => props.onChoose('remote')}>Choose on map</button>
         </div>
       </div>
       <label>

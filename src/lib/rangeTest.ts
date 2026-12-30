@@ -10,7 +10,7 @@ export interface TestEvents {
 
 const FIND_BASE_MS = 140_000
 const SLOWEST_AIRTIME_MS = 3000
-const NO_CONTACT = 'No contact with the base, even with SF12. Walk closer and try again.'
+const NO_CONTACT = 'No contact with the remote board, even with SF12. Walk closer and try again.'
 
 /** Tests each of the settings in turn. Aborting the signal stops it with an AbortError. */
 export async function runTests(
@@ -43,13 +43,13 @@ async function testSettings(
   }
 }
 
-/** False if these settings do not reach the base, although others do. */
+/** False if these settings do not reach the remote board, although others do. */
 async function changeSettings(board: Board, settings: Settings, events: TestEvents, signal: AbortSignal) {
   if (await board.change(settings)) {
     signal.throwIfAborted()
     return true
   }
-  // Either these settings do not reach the base, or contact was already lost
+  // Either these settings do not reach the remote board, or contact was already lost
   if (!(await findBase(board, events, signal))) throw new Error(NO_CONTACT)
   if (board.settings && sameSettings(board.settings, settings)) return true
   events.onStatus(`Trying ${describe(settings)} once more…`)
@@ -67,7 +67,7 @@ async function findBase(board: Board, events: TestEvents, signal: AbortSignal) {
   while (Date.now() < giveUpAt) {
     signal.throwIfAborted()
     if ((await board.ping(2, SLOWEST_AIRTIME_MS)) > 0) return true
-    events.onStatus('Lost contact with the base. Waiting for both boards to go back to SF12 (up to 2 minutes)…')
+    events.onStatus('Lost contact with the remote board. Waiting for both boards to go back to SF12 (up to 2 minutes)…')
     await sleep(8000, signal)
   }
   return false

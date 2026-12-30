@@ -8,7 +8,7 @@ export interface Position {
 
 /** Where a ping was sent from. */
 export interface Place {
-  distance: number | null // metres from the base
+  distance: number | null // metres between the boards
   distanceFrom: 'gps' | 'map' | 'hand' | null // map: at least one end was chosen on the map
   position: Position | null
   note: string
@@ -24,15 +24,15 @@ export function metresBetween(a: Position, b: Position) {
   return 2 * EARTH_RADIUS * Math.asin(Math.sqrt(h))
 }
 
-/** A distance typed by hand wins over the positions. */
+/** The place of my board, the remote one is only for the distance. A distance typed by hand wins over the positions. */
 export function placeFrom(
-  base: Position | null, here: Position | null, byHand: string, note: string,
+  my: Position | null, remote: Position | null, byHand: string, note: string,
 ): Place {
-  const common = { position: here, note: note.trim() }
+  const common = { position: my, note: note.trim() }
   if (byHand !== '') return { ...common, distance: Number(byHand), distanceFrom: 'hand' }
-  if (base && here) {
-    const distanceFrom = base.onMap || here.onMap ? 'map' : 'gps'
-    return { ...common, distance: Math.round(metresBetween(base, here)), distanceFrom }
+  if (my && remote) {
+    const distanceFrom = my.onMap || remote.onMap ? 'map' : 'gps'
+    return { ...common, distance: Math.round(metresBetween(my, remote)), distanceFrom }
   }
   return { ...common, distance: null, distanceFrom: null }
 }

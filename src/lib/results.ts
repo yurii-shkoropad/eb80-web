@@ -2,7 +2,7 @@ import type { Place, Position } from './place.ts'
 import type { PingReport } from './protocol.ts'
 import type { Settings } from './settings.ts'
 
-/** One row per ping, or one "no_link" row if the base could not be reached at all. */
+/** One row per ping, or one "no_link" row if the remote board could not be reached at all. */
 export interface Row {
   time: string
   run: string // same for all pings of one test
@@ -71,10 +71,10 @@ const COLUMNS: [string, (row: Row) => Cell][] = [
   ['power_dbm', (r) => r.settings.power],
   ['result', (r) => (r.ping === 'no_link' ? 'no_link' : r.ping.answered ? 'ok' : 'lost')],
   ['rtt_ms', (r) => answer(r)?.rttMs],
-  ['rssi_phone_dbm', (r) => answer(r)?.rssiPhone],
-  ['snr_phone_db', (r) => answer(r)?.snrPhone],
-  ['rssi_base_dbm', (r) => answer(r)?.rssiBase],
-  ['snr_base_db', (r) => answer(r)?.snrBase],
+  ['rssi_my_dbm', (r) => answer(r)?.rssiPhone],
+  ['snr_my_db', (r) => answer(r)?.snrPhone],
+  ['rssi_remote_dbm', (r) => answer(r)?.rssiBase],
+  ['snr_remote_db', (r) => answer(r)?.snrBase],
 ]
 
 const answer = ({ ping }: Row) => (ping !== 'no_link' && ping.answered ? ping : null)

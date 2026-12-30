@@ -32,22 +32,23 @@ export const BANDS: Record<Band, BandInfo> = {
 
 export const SPREADING_FACTORS = [5, 6, 7, 8, 9, 10, 11, 12]
 
-export const PRESETS: Settings[] = [
-  { band: 'sub', sf: 12, bw: 125000, power: 14 },
-  { band: 'sub', sf: 10, bw: 125000, power: 14 },
-  { band: 'sub', sf: 9, bw: 125000, power: 14 },
-  { band: 'sub', sf: 7, bw: 125000, power: 14 },
-  { band: 'sub', sf: 7, bw: 250000, power: 14 },
-  { band: '2g4', sf: 12, bw: 203125, power: 10 },
-  { band: '2g4', sf: 7, bw: 812500, power: 10 },
-]
-
-/** What the Start button tests. */
+/** What the Start button tests: every setting that is on, one after another. */
 export interface TestPlan {
-  mode: 'one' | 'several'
-  one: Settings
-  several: string[] // presets, as named by describe()
-  pings: number
+  list: { settings: Settings; on: boolean }[]
+  pings: number // for each of the settings
+}
+
+export const DEFAULT_PLAN: TestPlan = {
+  list: [
+    { settings: { band: 'sub', sf: 12, bw: 125000, power: 14 }, on: true },
+    { settings: { band: 'sub', sf: 10, bw: 125000, power: 14 }, on: false },
+    { settings: { band: 'sub', sf: 9, bw: 125000, power: 14 }, on: true },
+    { settings: { band: 'sub', sf: 7, bw: 125000, power: 14 }, on: true },
+    { settings: { band: 'sub', sf: 7, bw: 250000, power: 14 }, on: false },
+    { settings: { band: '2g4', sf: 12, bw: 203125, power: 10 }, on: true },
+    { settings: { band: '2g4', sf: 7, bw: 812500, power: 10 }, on: true },
+  ],
+  pings: 10,
 }
 
 export const describe = (s: Settings) =>
@@ -71,21 +72,14 @@ export function airtimeMs({ sf, bw }: Settings) {
 export const testSeconds = (s: Settings, pings: number) =>
   4 + (pings * (2 * airtimeMs(s) + 120)) / 1000
 
-export const DEFAULT_PLAN: TestPlan = {
-  mode: 'several',
-  one: BANDS.sub.defaults,
-  several: [0, 2, 3, 5, 6].map((i) => describe(PRESETS[i])),
-  pings: 10,
-}
-
-export const plannedSettings = ({ mode, one, several }: TestPlan) =>
-  mode === 'one' ? [one] : PRESETS.filter((s) => several.includes(describe(s)))
+export const plannedSettings = (plan: TestPlan) => plan.list.filter((item) => item.on).map((item) => item.settings)
 
 /** For example "5 settings, 10 pings each, about 2 min". */
 export function describePlan(plan: TestPlan) {
   const list = plannedSettings(plan)
+  if (!list.length) return 'Nothing to test is ticked'
   const seconds = list.reduce((sum, s) => sum + testSeconds(s, plan.pings), 0)
   const time = seconds < 60 ? `${Math.ceil(seconds / 10) * 10} s` : `${Math.round(seconds / 60)} min`
-  if (plan.mode === 'one') return `${describe(plan.one)}, ${plan.pings} pings, about ${time}`
-  return `${list.length} settings, ${plan.pings} pings each, about ${time}`
+  return list.length === 1 ? `${describe(list[0])}, ${plan.pings} pings, about ${time}`
+    : `${list.length} settings, ${plan.pings} pings each, about ${time}`
 }

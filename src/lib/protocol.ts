@@ -5,6 +5,7 @@ export type PingReport =
   | {
       answered: true
       rttMs: number
+      // Stored in the results, so the names stay: phone is my board, base the remote one
       rssiPhone: number
       snrPhone: number
       rssiBase: number

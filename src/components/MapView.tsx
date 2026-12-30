@@ -2,11 +2,11 @@ import * as maplibre from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
-import { Layer, Map, Marker, NavigationControl, Popup, Source, type MapRef } from 'react-map-gl/maplibre'
+import { Layer, Map, Marker, NavigationControl, Popup, Source, type MapRef, type MarkerDragEvent } from 'react-map-gl/maplibre'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
-import type { MapPadding } from '../hooks/usePanelPadding.ts'
 import { formatDistance, type Position } from '../lib/place.ts'
 import { qualityOf, stopLabel, type Stop } from '../lib/stops.ts'
+import { BoardPin } from './BoardPin.tsx'
 import { RunDetails } from './RunDetails.tsx'
 
 maplibre.setWorkerUrl(workerUrl)
@@ -15,33 +15,51 @@ const LVIV = { longitude: 24.03, latitude: 49.84, zoom: 12 }
 const TILT = 50
 const CLOSE_ZOOM = 16
 
-export type Choosing = 'base' | 'me'
+/** Icons of parking places, shops, stops and so on only distract here. */
+function hidePlaces({ target: map }: { target: maplibre.Map }) {
+  for (const layer of map.getStyle().layers) {
+    if ('source-layer' in layer && layer['source-layer'] === 'poi' && layer.layout?.visibility !== 'none') {
+      map.setLayoutProperty(layer.id, 'visibility', 'none')
+    }
+  }
+}
+
+/** My board is connected to this device, the remote one is the other. */
+export type BoardName = 'my' | 'remote'
+
+/** How much of the map is covered, so it can centre on the visible part. */
+export interface MapPadding {
+  left: number
+  right: number
+  bottom: number
+}
 
 interface Props {
-  base: Position | null
-  here: Position | null
+  my: Position | null
+  remote: Position | null
   stops: Stop[]
   singleSettings: boolean // all stops show the same settings
   selected: Stop | null
   onSelect(id: string | null): void
   onLocate(): void
-  choosing: Choosing | null // the next tap on the map sets this position
-  onChoose(lat: number, lon: number): void
+  choosing: BoardName | null // the next tap on the map sets the position of this board
+  onPlace(board: BoardName, lat: number, lon: number): void
   onCancelChoosing(): void
   padding: MapPadding
 }
 
 export function MapView({
-  base, here, stops, singleSettings, selected, onSelect, onLocate, choosing, onChoose, onCancelChoosing, padding,
+  my, remote, stops, singleSettings, selected, onSelect, onLocate, choosing, onPlace, onCancelChoosing, padding,
 }: Props) {
   const map = useRef<MapRef>(null)
   const dark = useMediaQuery('(prefers-color-scheme: dark)')
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [tilted, setTilted] = useState(true)
-  // Keeps the phone in the middle until the map is dragged
+  // Keeps my board in the middle until the map is dragged
   const [following, setFollowing] = useState(stops.length === 0)
   const zoomedIn = useRef(false)
+  const [drag, setDrag] = useState<{ board: BoardName; lat: number; lon: number } | null>(null)
   const pitch = useRef(TILT)
 
   // A new move cancels the one before it, so each also brings the wanted tilt
@@ -50,14 +68,14 @@ export function MapView({
   }
 
   useEffect(() => {
-    if (!loaded || !following || choosing || !here || !map.current) return
+    if (!loaded || !following || choosing || !my || !map.current) return
     if (map.current.isMoving()) return // finish the move, the next position comes soon
     move({
-      center: [here.lon, here.lat],
+      center: [my.lon, my.lat],
       ...(!zoomedIn.current && { zoom: CLOSE_ZOOM }),
     })
     zoomedIn.current = true
-  }, [loaded, following, choosing, here])
+  }, [loaded, following, choosing, my])
 
   // From above, because a tap on a tilted building would land on the ground behind it
   useEffect(() => {
@@ -81,11 +99,11 @@ export function MapView({
   }, [loaded, target])
 
   function showAll(animate = true) {
-    const points = [...stops.map((s) => s.position), ...(base ? [base] : [])]
+    const points = [...stops.map((s) => s.position), ...(remote ? [remote] : [])]
     if (!points.length) return
     const bounds = new maplibre.LngLatBounds()
     for (const { lon, lat } of points) bounds.extend([lon, lat])
-    map.current?.fitBounds(bounds, { padding: { top: 60, bottom: 40, left: 50, right: 90 }, maxZoom: CLOSE_ZOOM, pitch: pitch.current, animate })
+    map.current?.fitBounds(bounds, { padding: { top: 60, bottom: 110, left: 50, right: 90 }, maxZoom: CLOSE_ZOOM, pitch: pitch.current, animate })
     setFollowing(false)
   }
 
@@ -93,7 +111,7 @@ export function MapView({
   const opened = useRef(false)
   useEffect(() => {
     if (!loaded || !map.current) return
-    move({ padding: { top: 0, right: 0, ...padding }, duration: opened.current ? 200 : 0 })
+    move({ padding: { top: 0, ...padding }, duration: opened.current ? 200 : 0 })
     if (!opened.current) showAll(false)
     opened.current = true
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- showAll is only for the first time
@@ -105,8 +123,20 @@ export function MapView({
     setFollowing(true)
   }
 
+  const pinMy = drag?.board === 'my' ? drag : my
+  const pinRemote = drag?.board === 'remote' ? drag : remote
+  const dragging = (board: BoardName) => ({
+    draggable: true,
+    onDragStart: () => setFollowing(false), // the map must not move under the finger
+    onDrag: ({ lngLat }: MarkerDragEvent) => setDrag({ board, lat: lngLat.lat, lon: lngLat.lng }),
+    onDragEnd: ({ lngLat }: MarkerDragEvent) => {
+      setDrag(null)
+      onPlace(board, lngLat.lat, lngLat.lng)
+    },
+  })
+
   return (
-    <div className={choosing ? 'map choosing' : 'map'} style={{ '--map-left': `${padding.left}px`, '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
+    <div className={choosing ? 'map choosing' : 'map'} style={{ '--map-left': `${padding.left}px`, '--map-right': `${padding.right}px`, '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
       <Map
         ref={map}
         mapLib={maplibre}
@@ -114,6 +144,7 @@ export function MapView({
         mapStyle={`https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'liberty'}`}
         maxZoom={19}
         attributionControl={{ compact: true }}
+        onStyleData={hidePlaces}
         onLoad={() => { setLoaded(true); setFailed(false) }}
         onError={(e) => { console.warn('Map:', e.error.message); setFailed(true) }}
         onDragStart={() => setFollowing(false)}
@@ -122,7 +153,7 @@ export function MapView({
           setTilted(e.viewState.pitch > 5)
         }}
         cursor={choosing ? 'crosshair' : undefined}
-        onClick={({ lngLat }) => (choosing ? onChoose(lngLat.lat, lngLat.lng) : onSelect(null))}
+        onClick={({ lngLat }) => (choosing ? onPlace(choosing, lngLat.lat, lngLat.lng) : onSelect(null))}
       >
         <NavigationControl position="top-right" visualizePitch />
         {/* The light style has 3D buildings, the dark one only flat ones */}
@@ -136,40 +167,39 @@ export function MapView({
               'fill-extrusion-opacity': 0.8,
             }} />
         )}
-        {loaded && base && here && (
+        {loaded && pinMy && pinRemote && (
           <Source type="geojson" data={{
             type: 'Feature', properties: {},
-            geometry: { type: 'LineString', coordinates: [[base.lon, base.lat], [here.lon, here.lat]] },
+            geometry: { type: 'LineString', coordinates: [[pinMy.lon, pinMy.lat], [pinRemote.lon, pinRemote.lat]] },
           }}>
             <Layer id="distance-line" type="line" layout={{ 'line-cap': 'round' }}
               paint={{ 'line-color': dark ? '#60a5fa' : '#2563eb', 'line-width': 3, 'line-dasharray': [1, 2] }} />
           </Source>
         )}
 
-        {base && (
-          <Marker longitude={base.lon} latitude={base.lat} anchor="top">
-            <div className="base-marker">Base</div>
+        {pinRemote && (
+          <Marker longitude={pinRemote.lon} latitude={pinRemote.lat} anchor="top" {...dragging('remote')}>
+            <BoardPin board="remote" />
           </Marker>
         )}
         {stops.map((stop) => (
           <Marker key={stop.id} longitude={stop.position.lon} latitude={stop.position.lat}
-            anchor="bottom" offset={[0, -14]}>
+            anchor="bottom" offset={[0, -26]}>
             <button className={`stop ${qualityOf(stop.runs)}`} aria-pressed={stop.id === selected?.id}
               onClick={(e) => { e.stopPropagation(); setFollowing(false); onSelect(stop.id) }}>
               {stopLabel(stop.runs, singleSettings)}
             </button>
           </Marker>
         ))}
-        {here && (
-          <Marker longitude={here.lon} latitude={here.lat}>
-            <div className={here.onMap ? 'here-marker by-hand' : 'here-marker'} role="img"
-              aria-label={here.onMap ? 'Your position, set on the map' : 'You are here'} />
+        {pinMy && (
+          <Marker longitude={pinMy.lon} latitude={pinMy.lat} {...dragging('my')}>
+            <BoardPin board="my" gps={!my?.onMap && drag?.board !== 'my'} />
           </Marker>
         )}
         {selected && (
-          <Popup longitude={selected.position.lon} latitude={selected.position.lat} anchor="bottom" offset={48} maxWidth="290px"
+          <Popup longitude={selected.position.lon} latitude={selected.position.lat} anchor="bottom" offset={60} maxWidth="290px"
             closeOnClick={false} onClose={() => onSelect(null)}>
-            <strong>{formatDistance(selected.runs[0].distance)} from the base</strong>
+            <strong>{formatDistance(selected.runs[0].distance)} apart</strong>
             <ul className="runs">
               {selected.runs.map((run) => <li key={run.run}><RunDetails run={run} /></li>)}
             </ul>
@@ -178,10 +208,10 @@ export function MapView({
       </Map>
 
       <div className="map-buttons">
-        <button title="My position" aria-label="My position" aria-pressed={following && !!here} onClick={locate}>
+        <button title="My GPS position" aria-label="My GPS position" aria-pressed={following && !!my} onClick={locate}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
         </button>
-        <button title="Show all results" aria-label="Show all results" disabled={!stops.length && !base} onClick={() => showAll()}>
+        <button title="Show all results" aria-label="Show all results" disabled={!stops.length && !remote} onClick={() => showAll()}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
         </button>
         <button title={tilted ? 'View from above' : 'View in 3D'}
@@ -191,7 +221,7 @@ export function MapView({
       </div>
       {choosing && (
         <div className="map-notice row">
-          <span role="status">{choosing === 'base' ? 'Tap the map where the base is.' : 'Tap the map where you are.'}</span>
+          <span role="status">Tap the map where {choosing === 'my' ? 'your' : 'the remote'} board is.</span>
           <button className="btn small" onClick={onCancelChoosing}>Cancel</button>
         </div>
       )}
