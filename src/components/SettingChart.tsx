@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { delayTicks, type ChartPoint, type XAxis } from '../lib/chart.ts'
+import { ANSWERED_TICKS, delayTicks, HEIGHTS, type ChartPoint, type XAxis } from '../lib/chart.ts'
 import { Chart, type Line, type Panel } from './Chart.tsx'
 
 const BOARDS = [
@@ -9,6 +9,7 @@ const BOARDS = [
 
 interface Props {
   name: string
+  detail: string // what is shown, such as every ping
   points: ChartPoint[]
   axis: XAxis // distance or number of the ping
   caption: string // under the horizontal axis
@@ -17,7 +18,7 @@ interface Props {
 }
 
 /** RSSI and SNR at both boards, delay and answered pings of one setting. */
-export function SettingChart({ name, points, axis, caption, rssi, snr }: Props) {
+export function SettingChart({ name, detail, points, axis, caption, rssi, snr }: Props) {
   const [active, setActive] = useState<number | null>(null)
   const point = points.find((p) => p.at === active)
   const byPing = points[0].run !== undefined
@@ -28,12 +29,12 @@ export function SettingChart({ name, points, axis, caption, rssi, snr }: Props) 
     runs.map((run) => ({ className, dots: run.map((p) => ({ at: p.at, value: value(p) })) }))
 
   const panels: Panel[] = [
-    { title: 'RSSI, dBm', height: 96, ticks: rssi, lines: BOARDS.flatMap((b) => lines(b.className, (p) => p[b.rssi])) },
-    { title: 'SNR, dB', height: 66, ticks: snr, lines: BOARDS.flatMap((b) => lines(b.className, (p) => p[b.snr])) },
+    { title: 'RSSI, dBm', height: HEIGHTS.rssi, ticks: rssi, lines: BOARDS.flatMap((b) => lines(b.className, (p) => p[b.rssi])) },
+    { title: 'SNR, dB', height: HEIGHTS.snr, ticks: snr, lines: BOARDS.flatMap((b) => lines(b.className, (p) => p[b.snr])) },
   ]
   if (byPing) {
     panels.push(
-      { title: 'Delay, ms', height: 44, ticks: delayTicks(points), lines: lines('', (p) => p.delay) },
+      { title: 'Delay, ms', height: HEIGHTS.delay, ticks: delayTicks(points), lines: lines('', (p) => p.delay) },
       {
         title: 'Answered', height: 44, ticks: [0, 1], format: (v) => (v ? 'Yes' : 'No'),
         lines: lines('', (p) => p.answered).map((line) => ({ ...line, dotsOnly: true })),
@@ -41,12 +42,13 @@ export function SettingChart({ name, points, axis, caption, rssi, snr }: Props) 
     )
   } else {
     panels.push({
-      title: 'Answered', height: 44, ticks: [0, 100], format: (v) => `${v}%`, lines: lines('', (p) => (p.answered / p.sent) * 100),
+      title: 'Answered', height: HEIGHTS.answered, ticks: ANSWERED_TICKS, format: (v) => `${v}%`, lines: lines('', (p) => (p.answered / p.sent) * 100),
     })
   }
 
   return (
-    <Chart label={`Chart of ${name}. The table below has the same tests.`} panels={panels} axis={axis} caption={caption}
+    <Chart title={`${name}: ${detail}`} controls={<BoardLegend />}
+      label={`Chart of ${name}, ${detail}. The table below has the same tests.`} panels={panels} axis={axis} caption={caption}
       breaks={runs.slice(1).map(([first]) => first.at - 0.5)} active={active} onActive={setActive}
       tooltip={point && (
         <>
@@ -64,5 +66,14 @@ export function SettingChart({ name, points, axis, caption, rssi, snr }: Props) 
           <div>Answered <b>{byPing ? (point.answered ? 'yes' : 'no') : `${point.answered} of ${point.sent}`}</b></div>
         </>
       )} />
+  )
+}
+
+export function BoardLegend() {
+  return (
+    <p className="legend">
+      <span><i className="key my" />My board</span>
+      <span><i className="key remote" />Remote board</span>
+    </p>
   )
 }

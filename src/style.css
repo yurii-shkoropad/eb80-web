@@ -163,6 +163,11 @@ pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
 .chart text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .end { text-anchor: end; }
 .chart .middle { text-anchor: middle; }
+.chart-box { position: relative; }
+.icon-button { width: 34px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.icon-button:hover { background: var(--hover); color: var(--text); }
+.icon-button svg { display: block; width: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.expand { position: absolute; top: -10px; right: 0; z-index: 1; }
 .gridline { stroke: var(--border); }
 .crosshair { stroke: var(--muted); }
 .series { --color: var(--muted); }
@@ -195,6 +200,9 @@ pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
 }
 .tooltip-values { display: grid; grid-template-columns: auto auto auto; column-gap: 10px; }
 .tooltip-values > :not(:nth-child(3n + 1)) { text-align: right; }
+.tooltip-values.four { grid-template-columns: repeat(4, auto); }
+.tooltip-values.four > * { text-align: right; }
+.tooltip-values.four > :nth-child(4n + 1) { display: flex; align-items: center; gap: 6px; text-align: left; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 th { color: var(--muted); font-weight: 400; }
 th, td { padding: 5px 4px 5px 0; text-align: left; white-space: nowrap; }
@@ -216,6 +224,17 @@ dialog {
   width: min(340px, 100% - 32px); padding: 0; border: 1px solid var(--border); border-radius: 16px;
   background: var(--surface); color: var(--text); box-shadow: var(--shadow); animation: appear .15s;
 }
+.full-screen { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+.full-screen-content { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 12px 16px; }
+.full-screen-content > * { flex: none; }
+.full-screen header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.full-screen h2 { font-size: 15px; }
+.full-screen-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.full-screen-controls > [role='group']:not(.chips) { flex: 1 1 220px; max-width: 340px; }
+.full-screen-content > .full-screen-chart { flex: 1 1 0; min-height: 0; } /* a chart that needs more space makes the dialog scroll */
+.chips { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.chips label { display: flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
+.chips input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 dialog::backdrop { background: #0b0f1780; backdrop-filter: blur(2px); animation: appear .15s; }
 .dialog-content { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
 .dialog-content h2 { font-size: 16px; }

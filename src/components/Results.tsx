@@ -5,7 +5,7 @@ import { formatTime, saveCsv, type Row, type Summary } from '../lib/results.ts'
 import { describe } from '../lib/settings.ts'
 import { qualityOf, testedSettings } from '../lib/stops.ts'
 import { Compare } from './Compare.tsx'
-import { SettingChart } from './SettingChart.tsx'
+import { BoardLegend, SettingChart } from './SettingChart.tsx'
 import { Switch } from './Switch.tsx'
 
 interface Props {
@@ -66,21 +66,18 @@ export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete
           <p className="hint">
             {filter ? 'Points on the map show the RSSI at my board.' : 'Points on the map show the answered pings. Choose one setting to see its RSSI there.'}
           </p>
-          <p className="legend">
-            <span><i className="key my" />My board</span>
-            <span><i className="key remote" />Remote board</span>
-          </p>
+          <BoardLegend />
           {groups.filter((g) => !filter || g.name === filter).map(({ name, runs, byDistance, byPing }) => (
             <section key={name} className="result">
               <h2>{name}</h2>
               {byDistance.length > 1 && (
                 <>
                   <p className="hint">Average at each distance:</p>
-                  <SettingChart name={`${name}, by distance`} points={byDistance} axis={distance} caption="Distance" rssi={rssi} snr={snr} />
+                  <SettingChart name={name} detail="average at each distance" points={byDistance} axis={distance} caption="Distance" rssi={rssi} snr={snr} />
                 </>
               )}
               <p className="hint">Every ping:</p>
-              <SettingChart name={`${name}, every ping`} points={byPing} axis={pingAxis(byPing.length)} caption="Ping" rssi={rssi} snr={snr} />
+              <SettingChart name={name} detail="every ping" points={byPing} axis={pingAxis(byPing.length)} caption="Ping" rssi={rssi} snr={snr} />
               <RunsTable runs={runs} onSelect={onSelect} />
             </section>
           ))}

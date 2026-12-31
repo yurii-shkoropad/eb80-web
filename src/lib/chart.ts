@@ -75,9 +75,13 @@ function weightedAverage(runs: Summary[], get: (run: Summary) => number | null) 
   return answered ? sum(runs, (r) => (get(r) ?? 0) * r.answered) / answered : null
 }
 
-/** Round axis values that cover min to max in at most "count" steps. */
+/** Heights of the charts, px. Enough for all values of an axis. */
+export const HEIGHTS = { rssi: 190, snr: 165, delay: 90, answered: 90 }
+export const ANSWERED_TICKS = [0, 25, 50, 75, 100] // %
+
+/** Round axis values, at least 1 apart, that cover min to max in about "count" steps. */
 export function axisTicks(min: number, max: number, count: number) {
-  const rough = Math.max(max - min, 1) / count
+  const rough = Math.max((max - min) / count, 1)
   const power = 10 ** Math.floor(Math.log10(rough))
   const step = [1, 2, 5, 10].map((n) => n * power).find((s) => s >= rough)!
   const ticks = []
@@ -110,15 +114,15 @@ export function pingAxis(pings: number): XAxis {
 }
 
 /** From zero, so that a difference of a few ms does not look big. */
-export const delayTicks = (points: ChartPoint[]) => axisTicks(0, Math.max(10, ...points.map((p) => p.delay ?? 0)), 2)
+export const delayTicks = (points: ChartPoint[]) => axisTicks(0, Math.max(10, ...points.map((p) => p.delay ?? 0)), 4)
 
 /** RSSI values that all charts share, dBm. */
 export const rssiTicks = (points: ChartPoint[]) =>
-  ticksAround(points.flatMap((p) => [p.rssiMy, p.rssiRemote]), 2, 4) ?? [-120, -80, -40]
+  ticksAround(points.flatMap((p) => [p.rssiMy, p.rssiRemote]), 2, 8) ?? [-120, -80, -40]
 
 /** SNR values that all charts share, dB. */
 export const snrTicks = (points: ChartPoint[]) =>
-  ticksAround(points.flatMap((p) => [p.snrMy, p.snrRemote]), 1, 3) ?? [-20, -10, 0, 10]
+  ticksAround(points.flatMap((p) => [p.snrMy, p.snrRemote]), 1, 8) ?? [-20, -10, 0, 10]
 
 function ticksAround(values: (number | null)[], margin: number, count: number) {
   const known = values.filter((v) => v !== null)

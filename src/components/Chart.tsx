@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useSize } from '../hooks/useSize.ts'
 import type { XAxis } from '../lib/chart.ts'
 
@@ -6,8 +6,9 @@ const LEFT = 38
 const RIGHT = 12
 const TITLE = 22
 const GAP = 18
+const BELOW = 38 // values and caption of the horizontal axis
 const MAX_DOT = 3
-const TOOLTIP_WIDTH = 175 // about, so that it stays inside a narrow panel
+const TOOLTIP_GAP = 12
 
 export interface Line {
   className: string // colour
@@ -23,7 +24,7 @@ export interface Panel {
   lines: Line[]
 }
 
-interface Props {
+interface DrawingProps {
   label: string // for screen readers
   panels: Panel[] // one above the other
   axis: XAxis
@@ -34,10 +35,57 @@ interface Props {
   tooltip?: ReactNode // next to the chosen place
 }
 
+interface Props extends DrawingProps {
+  title: string // of the full screen view
+  controls: ReactNode // legend and choices, only in the full screen view
+}
+
+/** A chart with a button that opens it on the whole screen. */
+export function Chart({ title, controls, ...drawing }: Props) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="chart-box">
+      <button className="icon-button expand" title="Full screen" aria-label={`Full screen: ${title}`} onClick={() => setOpen(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>
+      </button>
+      <Drawing {...drawing} />
+      {open && <FullScreen title={title} controls={controls} drawing={drawing} onClose={() => setOpen(false)} />}
+    </div>
+  )
+}
+
+function FullScreen({ title, controls, drawing, onClose }: {
+  title: string, controls: ReactNode, drawing: DrawingProps, onClose(): void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [space, setSpace] = useState<HTMLElement | null>(null)
+  const { height } = useSize(space)
+  useEffect(() => dialog.current!.showModal(), [])
+  return (
+    // Escape closes only this dialog, not the panel behind it
+    <dialog ref={dialog} className="full-screen" aria-label={title} onClose={onClose} onKeyDown={(e) => e.stopPropagation()}>
+      <div className="full-screen-content">
+        <header>
+          <h2>{title}</h2>
+          <button className="icon-button" title="Close" aria-label="Close" onClick={() => dialog.current!.close()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <div className="full-screen-controls">{controls}</div>
+        <div ref={setSpace} className="full-screen-chart"><Drawing {...drawing} fill={height} /></div>
+      </div>
+    </dialog>
+  )
+}
+
 /** Panels with lines, all on the same horizontal axis. */
-export function Chart({ label, panels, axis, caption, breaks = [], active, onActive, tooltip }: Props) {
+function Drawing({ label, panels: given, axis, caption, breaks = [], active, onActive, tooltip, fill = 0 }: DrawingProps & { fill?: number }) {
   const [box, setBox] = useState<HTMLElement | null>(null)
   const { width } = useSize(box)
+  // Taller panels if there is more space to fill, but never smaller than normal
+  const between = given.length * TITLE + (given.length - 1) * GAP + BELOW
+  const scale = Math.max(1, (fill - between) / given.reduce((sum, p) => sum + p.height, 0))
+  const panels = given.map((p) => ({ ...p, height: p.height * scale }))
   const lines = panels.flatMap((p) => p.lines)
   const places = [...new Set(lines.flatMap((l) => l.dots.map((d) => d.at)))].sort((a, b) => a - b)
 
@@ -47,6 +95,15 @@ export function Chart({ label, panels, axis, caption, breaks = [], active, onAct
   // Dots are only for values that no line can show. Smaller when they are close to each other
   const space = Math.min(...lines.flatMap(({ dots }) => dots.slice(1).map((d, i) => x(d.at) - x(dots[i].at))), Infinity)
   const radius = Math.min(MAX_DOT, Math.max(1.5, space * 0.35))
+
+  // Next to the chosen place, on the side with more space, and never outside the chart
+  const tip = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!tip.current || active === null) return
+    const own = tip.current.offsetWidth
+    const left = x(active) > width / 2 ? x(active) - TOOLTIP_GAP - own : x(active) + TOOLTIP_GAP
+    tip.current.style.left = `${Math.max(0, Math.min(left, width - own))}px`
+  })
 
   function pointAt(e: React.PointerEvent) {
     const at = e.clientX - box!.getBoundingClientRect().left
@@ -67,7 +124,7 @@ export function Chart({ label, panels, axis, caption, breaks = [], active, onAct
       onPointerMove={pointAt} onPointerDown={pointAt} onPointerLeave={() => onActive(null)}
       onKeyDown={moveWithKeys} onBlur={() => onActive(null)}>
       {width > 0 && (
-        <svg width={width} height={bottom + 38} aria-hidden="true">
+        <svg width={width} height={bottom + BELOW} aria-hidden="true">
           {axis.ticks.map((at) => (
             <text key={at} className={at === axis.from ? '' : at === axis.to ? 'end' : 'middle'}
               x={at === axis.to ? width : x(at)} y={bottom + 18}>
@@ -106,11 +163,7 @@ export function Chart({ label, panels, axis, caption, breaks = [], active, onAct
         </svg>
       )}
       {active !== null && tooltip && (
-        <div className="tooltip" role="status"
-          style={x(active) > width / 2 ? { right: Math.min(width - x(active) + 12, width - TOOLTIP_WIDTH) }
-            : { left: Math.min(x(active) + 12, width - TOOLTIP_WIDTH) }}>
-          {tooltip}
-        </div>
+        <div ref={tip} className="tooltip" role="status">{tooltip}</div>
       )}
     </div>
   )

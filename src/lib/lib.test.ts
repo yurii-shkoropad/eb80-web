@@ -84,9 +84,9 @@ test('chart points join tests at about the same distance', () => {
     { at: 500, tests: 1, answered: 0, rssiMy: null },
   ])
   expect(distanceAxis(points).ticks).toEqual([0, 200, 400, 600])
-  expect(rssiTicks(points)).toEqual([-28, -26, -24, -22, -20])
+  expect(rssiTicks(points)).toEqual([-27, -26, -25, -24, -23, -22, -21, -20])
   expect(points[0]).toMatchObject({ snrMy: 9, snrRemote: 12 })
-  expect(snrTicks(points)).toEqual([8, 10, 12, 14])
+  expect(snrTicks(points)).toEqual([8, 9, 10, 11, 12, 13])
 })
 
 test('chart of every ping', () => {
@@ -100,7 +100,7 @@ test('chart of every ping', () => {
     { at: 3, run: '2', title: 'Ping 1, 100 m', answered: 1 },
     { at: 4, run: '3', title: 'No link', answered: 0, rssiMy: null },
   ])
-  expect(delayTicks(points)).toEqual([0, 2000, 4000])
+  expect(delayTicks(points)).toEqual([0, 1000, 2000, 3000])
   expect(pingAxis(1)).toMatchObject({ from: 0.5, to: 1.5, ticks: [1] })
   expect(pingAxis(10).ticks).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   expect(pingAxis(50).ticks).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50])
