@@ -1,6 +1,6 @@
 import { pointsByDistance, pointsByPing, type ChartPoint } from './chart.ts'
 import type { Row, Summary } from './results.ts'
-import { describe, formatFrequency, frequencyOf, type Settings } from './settings.ts'
+import { describe, frequencyOf, PARTS, type Settings } from './settings.ts'
 
 /** Results of one setting, drawn as one line. */
 export interface Compared {
@@ -11,10 +11,6 @@ export interface Compared {
   pings: ChartPoint[] // of the latest test
   byDistance: ChartPoint[] // of all tests
 }
-
-const PARTS: ((s: Settings) => string)[] = [
-  (s) => formatFrequency(frequencyOf(s)), (s) => `SF${s.sf}`, (s) => `${s.bw / 1000} kHz`, (s) => `${s.power} dBm`,
-]
 
 /** What all settings have in common, and which parts are different. */
 export function splitParts(settings: Settings[]) {

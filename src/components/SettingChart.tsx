@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ANSWERED_TICKS, delayPanel, HEIGHTS, type ChartPoint, type XAxis } from '../lib/chart.ts'
+import { ANSWERED_TICKS, delayPanel, hasSnr, HEIGHTS, type ChartPoint, type XAxis } from '../lib/chart.ts'
 import { Chart, type Line, type Panel } from './Chart.tsx'
 
 const BOARDS = [
@@ -30,8 +30,10 @@ export function SettingChart({ name, detail, points, axis, caption, rssi, snr }:
 
   const panels: Panel[] = [
     { title: 'RSSI, dBm', height: HEIGHTS.rssi, ticks: rssi, lines: BOARDS.flatMap((b) => lines(b.className, (p) => p[b.rssi])) },
-    { title: 'SNR, dB', height: HEIGHTS.snr, ticks: snr, lines: BOARDS.flatMap((b) => lines(b.className, (p) => p[b.snr])) },
   ]
+  if (hasSnr(points)) {
+    panels.push({ title: 'SNR, dB', height: HEIGHTS.snr, ticks: snr, lines: BOARDS.flatMap((b) => lines(b.className, (p) => p[b.snr])) })
+  }
   if (byPing) {
     panels.push(
       { ...delayPanel(points), lines: lines('', (p) => p.delay) },

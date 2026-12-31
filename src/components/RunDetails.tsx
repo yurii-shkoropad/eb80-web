@@ -2,7 +2,7 @@ import type { Summary } from '../lib/results.ts'
 import { describe } from '../lib/settings.ts'
 import { qualityOf } from '../lib/stops.ts'
 
-const received = (rssi: number | null, snr: number | null) => `RSSI ${rssi?.toFixed(1)} dBm, SNR ${snr?.toFixed(1)}`
+const received = (rssi: number | null, snr: number | null) => `RSSI ${rssi?.toFixed(1)} dBm${snr === null ? '' : `, SNR ${snr.toFixed(1)}`}`
 
 interface Props {
   run: Summary

@@ -1,6 +1,6 @@
 import type { Place, Position } from './place.ts'
 import type { PingReport } from './protocol.ts'
-import { frequencyOf, type Settings } from './settings.ts'
+import { frequencyOf, isFlrc, type Settings } from './settings.ts'
 
 /** One row per ping, or one "no_link" row if the remote board could not be reached at all. */
 export interface Row {
@@ -26,8 +26,10 @@ export interface Summary {
   snrBase: number | null
 }
 
-const average = (values: number[]) =>
-  values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
+function average(values: (number | null)[]) {
+  const known = values.filter((v) => v !== null)
+  return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null
+}
 
 /** One line per test, newest first. */
 export function summarize(rows: Row[]): Summary[] {
@@ -70,8 +72,10 @@ const COLUMNS: [string, (row: Row) => Cell][] = [
   ['note', (r) => r.place.note],
   ['band', (r) => r.settings.band],
   ['frequency_hz', (r) => frequencyOf(r.settings)],
-  ['sf', (r) => r.settings.sf],
-  ['bandwidth_hz', (r) => r.settings.bw],
+  ['mode', (r) => (isFlrc(r.settings) ? 'FLRC' : 'LoRa')],
+  ['sf', (r) => (isFlrc(r.settings) ? null : r.settings.sf)],
+  ['bandwidth_hz', (r) => (isFlrc(r.settings) ? null : r.settings.bw)],
+  ['bit_rate', (r) => (isFlrc(r.settings) ? r.settings.bw : null)],
   ['power_dbm', (r) => r.settings.power],
   ['result', (r) => (r.ping === 'no_link' ? 'no_link' : r.ping.answered ? 'ok' : 'lost')],
   ['rtt_ms', (r) => answer(r)?.rttMs],

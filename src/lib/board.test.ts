@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Port } from '../usb/port.ts'
 import { Board } from './board.ts'
-import { BANDS } from './settings.ts'
+import { BANDS, withMode } from './settings.ts'
 
 let receive: (text: string) => void
 let written = ''
@@ -71,4 +71,19 @@ test('sends the frequency only to boards that know it', async () => {
   await vi.advanceTimersByTimeAsync(10)
   expect(await changed).toBe(true)
   expect(written).toContain('\nset sub 12 125000 14 868100000\n')
+})
+
+test('uses FLRC only with boards that have it', async () => {
+  const board = await Board.connect(events)
+  const flrc = withMode(BANDS['2g4'].defaults, true)
+  await expect(board.change(flrc)).rejects.toThrow(/new firmware/)
+  const checked = board.checkProgram()
+  receive('RANGE,3\r\n')
+  await vi.advanceTimersByTimeAsync(10)
+  await checked
+  const changed = board.change(flrc)
+  receive('SET,ok\r\n')
+  await vi.advanceTimersByTimeAsync(10)
+  expect(await changed).toBe(true)
+  expect(written).toContain('\nset 2g4 flrc 260000 10\n')
 })

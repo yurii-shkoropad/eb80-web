@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
-import { axisTicks, delayTicks, distanceAxis, pingAxis, pointsByDistance, pointsByPing, rssiTicks, snrTicks } from './chart.ts'
+import { axisTicks, delayTicks, distanceAxis, hasSnr, pingAxis, pointsByDistance, pointsByPing, rssiTicks, snrTicks } from './chart.ts'
 import { compareSettings } from './compare.ts'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
 import { summarize, toCsv, type Row } from './results.ts'
-import { airtimeMs, BANDS, DEFAULT_PLAN, describePlan, parseFrequency, sameSettings } from './settings.ts'
+import { airtimeMs, BANDS, DEFAULT_PLAN, describe, describePlan, FLRC, parseFrequency, sameSettings, withBand, withMode } from './settings.ts'
 import { groupStops, qualityOf, stopLabel } from './stops.ts'
 
 const at = (lat: number, lon: number): Position => ({ lat, lon, accuracy: 4.6, at: 0 })
@@ -37,7 +37,7 @@ test('summary, newest test first', () => {
 test('CSV', () => {
   const lines = toCsv([row('1', answered), row('1', { answered: false })]).split('\r\n')
   expect(lines).toHaveLength(4) // header, two rows, end of file
-  expect(lines[1]).toBe('1,1,300,gps,49.8427,24.03,5,"desk, ""test""",sub,869525000,12,125000,14,ok,2752,-24.5,9,-22.5,12')
+  expect(lines[1]).toBe('1,1,300,gps,49.8427,24.03,5,"desk, ""test""",sub,869525000,LoRa,12,125000,,14,ok,2752,-24.5,9,-22.5,12')
   expect(lines[2]).toMatch(/,lost,,,,,$/)
   const onMap = { ...row('1', answered), place: placeFrom({ ...at(49.8427, 24.03), onMap: true }, at(49.84, 24.03), '') }
   expect(toCsv([onMap])).toContain(',300,map,49.8427,24.03,,') // no GPS accuracy
@@ -138,4 +138,26 @@ test('results without a frequency belong to the default one', () => {
   expect(sameSettings(old, { ...old, freq: 868.1e6 })).toBe(false)
   const rows = [{ ...row('1', answered), settings: old }, { ...row('2', answered), settings: { ...old, freq: 868.1e6 } }, row('3', answered)]
   expect(compareSettings(rows, summarize(rows)).compared.map((c) => c.label)).toEqual(['868.1 MHz', '869.525 MHz'])
+})
+
+test('FLRC has a bit rate and no SNR', () => {
+  const flrc = withMode(BANDS.sub.defaults, true)
+  expect(flrc).toEqual({ ...BANDS.sub.defaults, sf: FLRC, bw: 260000 })
+  expect(describe(flrc)).toBe('869.525 MHz, FLRC, 260 kbps, 14 dBm')
+  expect(airtimeMs(flrc)).toBeCloseTo(1.28, 2)
+  expect(withBand({ ...flrc, bw: 1300e3 }, '2g4')).toEqual({ ...BANDS['2g4'].defaults, sf: FLRC, bw: 1300e3 })
+  expect(withMode(flrc, false)).toEqual(BANDS.sub.defaults)
+
+  expect(parseLine('CFG,sub,flrc,260000,14,2,869525000')).toEqual({ kind: 'settings', settings: flrc })
+  const line = parseLine('PING,4,1,13,-22.5,,-20.5,')
+  expect(line).toEqual({ kind: 'ping', ping: { answered: true, rttMs: 13, rssiPhone: -22.5, snrPhone: null, rssiBase: -20.5, snrBase: null } })
+
+  const ping = { answered: true, rttMs: 13, rssiPhone: -22.5, snrPhone: null, rssiBase: -20.5, snrBase: null } as const
+  const rows = [{ ...row('1', ping), settings: flrc }, row('2', answered)]
+  const [lora, fast] = summarize(rows)
+  expect(fast).toMatchObject({ rssiPhone: -22.5, snrPhone: null })
+  expect(pointsByDistance([fast])[0]).toMatchObject({ rssiMy: -22.5, snrMy: null })
+  expect([hasSnr(pointsByDistance([fast])), hasSnr(pointsByDistance([lora]))]).toEqual([false, true])
+  expect(compareSettings(rows, [lora, fast]).compared.map((c) => c.label)).toEqual(['FLRC, 260 kbps', 'SF12, 125 kHz'])
+  expect(toCsv(rows)).toContain(',sub,869525000,FLRC,,,260000,14,ok,13,-22.5,,-20.5,\r\n')
 })

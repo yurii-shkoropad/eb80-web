@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { BANDS, describePlan, frequencyOf, parseFrequency, SPREADING_FACTORS, type Band, type TestPlan } from '../lib/settings.ts'
+import {
+  BANDS, BIT_RATES, describePlan, formatBitRate, frequencyOf, isFlrc, parseFrequency, SPREADING_FACTORS, withBand, withMode,
+  type Band, type TestPlan,
+} from '../lib/settings.ts'
 import type { Theme } from '../hooks/useTheme.ts'
 import { Section } from './Section.tsx'
 
@@ -26,16 +29,30 @@ export function SettingsSection({ plan, onChange, disabled, theme, onTheme }: Pr
           <label>
             Band
             <select value={settings.band}
-              onChange={(e) => change({ ...BANDS[e.target.value as Band].defaults, sf: settings.sf })}>
+              onChange={(e) => change(withBand(settings, e.target.value as Band))}>
               {Object.entries(BANDS).map(([name, { label }]) => <option key={name} value={name}>{label}</option>)}
             </select>
           </label>
           <FrequencyInput key={`${settings.band} ${frequencyOf(settings)}`} band={settings.band}
             value={frequencyOf(settings)} onChange={(freq) => change({ freq })} />
-          <NumberSelect label="Spreading factor" values={SPREADING_FACTORS} format={(v) => `SF${v}`}
-            value={settings.sf} onChange={(sf) => change({ sf })} />
-          <NumberSelect label="Bandwidth" values={band.bandwidths} format={(v) => `${v / 1000} kHz`}
-            value={settings.bw} onChange={(bw) => change({ bw })} />
+          <label>
+            Mode
+            <select value={isFlrc(settings) ? 'flrc' : 'lora'} onChange={(e) => change(withMode(settings, e.target.value === 'flrc'))}>
+              <option value="lora">LoRa</option>
+              <option value="flrc">FLRC</option>
+            </select>
+          </label>
+          {isFlrc(settings) ? (
+            <NumberSelect label="Bit rate" values={BIT_RATES} format={formatBitRate}
+              value={settings.bw} onChange={(bw) => change({ bw })} />
+          ) : (
+            <>
+              <NumberSelect label="Spreading factor" values={SPREADING_FACTORS} format={(v) => `SF${v}`}
+                value={settings.sf} onChange={(sf) => change({ sf })} />
+              <NumberSelect label="Bandwidth" values={band.bandwidths} format={(v) => `${v / 1000} kHz`}
+                value={settings.bw} onChange={(bw) => change({ bw })} />
+            </>
+          )}
           <NumberSelect label="Power" values={band.powers} format={(v) => `${v} dBm`}
             value={settings.power} onChange={(power) => change({ power })} />
           <NumberSelect label="Pings in a test" values={PING_COUNTS} format={String}

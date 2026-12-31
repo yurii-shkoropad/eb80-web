@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { ANSWERED_TICKS, delayPanel, distanceAxis, HEIGHTS, pingAxis, rssiTicks, snrTicks, type ChartPoint } from '../lib/chart.ts'
+import { ANSWERED_TICKS, delayPanel, distanceAxis, hasSnr, HEIGHTS, pingAxis, rssiTicks, snrTicks, type ChartPoint } from '../lib/chart.ts'
 import { compareSettings, type Compared } from '../lib/compare.ts'
 import { formatDistance } from '../lib/place.ts'
 import { formatTime, type Row, type Summary } from '../lib/results.ts'
@@ -36,7 +36,7 @@ export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[]
     visible.map((c) => ({ className: lineStyle(c.slot), dots: pointsOf(c).map((p) => ({ at: p.at, value: value(p) })) }))
   const panels: Panel[] = [
     { title: 'RSSI, dBm', height: HEIGHTS.rssi, ticks: rssiTicks(points), lines: lines((p) => p[`rssi${board}`]) },
-    { title: 'SNR, dB', height: HEIGHTS.snr, ticks: snrTicks(points), lines: lines((p) => p[`snr${board}`]) },
+    ...(hasSnr(points) ? [{ title: 'SNR, dB', height: HEIGHTS.snr, ticks: snrTicks(points), lines: lines((p) => p[`snr${board}`]) }] : []),
     along === 'ping'
       ? { ...delayPanel(points), lines: lines((p) => p.delay) }
       : { title: 'Answered', height: HEIGHTS.answered, ticks: ANSWERED_TICKS, format: (v) => `${v}%`, lines: lines((p) => (p.answered / p.sent) * 100) },

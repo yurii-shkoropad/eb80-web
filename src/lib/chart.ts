@@ -70,7 +70,8 @@ const toPoint = (at: number, title: string, runs: Summary[]): ChartPoint => ({
 const sum = (runs: Summary[], get: (run: Summary) => number) => runs.reduce((total, run) => total + get(run), 0)
 
 /** Every answered ping counts the same. */
-function weightedAverage(runs: Summary[], get: (run: Summary) => number | null) {
+function weightedAverage(all: Summary[], get: (run: Summary) => number | null) {
+  const runs = all.filter((r) => get(r) !== null)
   const answered = sum(runs, (r) => r.answered)
   return answered ? sum(runs, (r) => (get(r) ?? 0) * r.answered) / answered : null
 }
@@ -131,6 +132,10 @@ export const delayPanel = (points: ChartPoint[]) => ({
 /** RSSI values that all charts share, dBm. */
 export const rssiTicks = (points: ChartPoint[]) =>
   ticksAround(points.flatMap((p) => [p.rssiMy, p.rssiRemote]), 2, 8) ?? [-120, -80, -40]
+
+/** FLRC has no SNR, so a chart of it would stay empty. */
+export const hasSnr = (points: ChartPoint[]) =>
+  points.some((p) => p.snrMy !== null || p.snrRemote !== null) || points.every((p) => !p.answered)
 
 /** SNR values that all charts share, dB. */
 export const snrTicks = (points: ChartPoint[]) =>

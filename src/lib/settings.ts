@@ -2,11 +2,15 @@ export type Band = 'sub' | '2g4'
 
 export interface Settings {
   band: Band
-  sf: number // spreading factor
-  bw: number // bandwidth, Hz
+  sf: number // spreading factor, or FLRC
+  bw: number // bandwidth, Hz. In FLRC the bit rate, bit/s
   power: number // dBm
   freq?: number // Hz. Missing in older results and boards, which use the default one
 }
+
+export const FLRC = 0 // in place of a spreading factor: the FLRC mode, not LoRa
+
+export const isFlrc = (s: Settings) => s.sf === FLRC
 
 interface BandInfo {
   label: string
@@ -35,6 +39,19 @@ export const BANDS: Record<Band, BandInfo> = {
 }
 
 export const SPREADING_FACTORS = [5, 6, 7, 8, 9, 10, 11, 12]
+export const BIT_RATES = [260e3, 325e3, 520e3, 650e3, 1040e3, 1300e3, 2080e3, 2600e3] // FLRC, both bands
+
+/** The same settings in LoRa or FLRC, starting with what reaches furthest. */
+export function withMode(s: Settings, flrc: boolean): Settings {
+  const { sf, bw } = flrc ? { sf: FLRC, bw: BIT_RATES[0] } : BANDS[s.band].defaults
+  return { ...s, sf, bw }
+}
+
+/** Another band with its usual frequency, bandwidth and power. */
+export function withBand(s: Settings, band: Band): Settings {
+  const { defaults } = BANDS[band]
+  return { ...defaults, sf: s.sf, bw: isFlrc(s) ? s.bw : defaults.bw }
+}
 
 /** What the Start button tests. */
 export interface TestPlan {
@@ -57,8 +74,17 @@ export function parseFrequency(text: string, band: Band) {
   return hz >= from && hz <= to ? hz : null
 }
 
-export const describe = (s: Settings) =>
-  `${formatFrequency(frequencyOf(s))}, SF${s.sf}, ${s.bw / 1000} kHz, ${s.power} dBm`
+export const formatBitRate = (rate: number) => `${rate / 1000} kbps`
+
+/** The parts of a setting, in the order they are shown. */
+export const PARTS: ((s: Settings) => string)[] = [
+  (s) => formatFrequency(frequencyOf(s)),
+  (s) => (isFlrc(s) ? 'FLRC' : `SF${s.sf}`),
+  (s) => (isFlrc(s) ? formatBitRate(s.bw) : `${s.bw / 1000} kHz`),
+  (s) => `${s.power} dBm`,
+]
+
+export const describe = (s: Settings) => PARTS.map((part) => part(s)).join(', ')
 
 export const sameSettings = (a: Settings, b: Settings) =>
   a.band === b.band && frequencyOf(a) === frequencyOf(b) && a.sf === b.sf && a.bw === b.bw && a.power === b.power
@@ -67,6 +93,7 @@ const PACKET_BYTES = 12 // sizeof(Packet) in session.cpp
 
 /** Time to send one packet, ms. LoRa formula from Semtech, coding rate 4/7. */
 export function airtimeMs({ sf, bw }: Settings) {
+  if (sf === FLRC) return ((85 + 2 * (8 * PACKET_BYTES + 28)) / bw) * 1000 // see radioAirtimeMs in the firmware
   const symbolMs = (2 ** sf / bw) * 1000
   const lowRate = symbolMs > 16 ? 2 : 0
   const bits = 8 * PACKET_BYTES - 4 * sf + 44

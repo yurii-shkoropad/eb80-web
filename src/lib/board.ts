@@ -1,7 +1,7 @@
 import { createPort } from '../usb/createPort.ts'
 import type { Port } from '../usb/port.ts'
 import { parseLine, type PingReport } from './protocol.ts'
-import { BANDS, frequencyOf, type Settings } from './settings.ts'
+import { BANDS, frequencyOf, isFlrc, type Settings } from './settings.ts'
 
 export interface BoardEvents {
   onLine(line: string): void
@@ -73,7 +73,10 @@ export class Board {
     if (other && this.version < 2) {
       throw new Error('To change the frequency, both boards need the new firmware.')
     }
-    return (await this.ask(`set ${band} ${sf} ${bw} ${power}${other ? ` ${freq}` : ''}`, 'SET,', 60)) === 'SET,ok'
+    if (isFlrc(settings) && this.version < 3) {
+      throw new Error('To use FLRC, both boards need the new firmware.')
+    }
+    return (await this.ask(`set ${band} ${isFlrc(settings) ? 'flrc' : sf} ${bw} ${power}${other ? ` ${freq}` : ''}`, 'SET,', 60)) === 'SET,ok'
   }
 
   /** Sends pings, each one is reported to onPing. Returns how many were answered. */
