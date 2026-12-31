@@ -1,6 +1,6 @@
 import type { Place, Position } from './place.ts'
 import type { PingReport } from './protocol.ts'
-import type { Settings } from './settings.ts'
+import { frequencyOf, type Settings } from './settings.ts'
 
 /** One row per ping, or one "no_link" row if the remote board could not be reached at all. */
 export interface Row {
@@ -69,6 +69,7 @@ const COLUMNS: [string, (row: Row) => Cell][] = [
   ['gps_accuracy_m', ({ place: { position } }) => position && !position.onMap ? Math.round(position.accuracy) : null],
   ['note', (r) => r.place.note],
   ['band', (r) => r.settings.band],
+  ['frequency_hz', (r) => frequencyOf(r.settings)],
   ['sf', (r) => r.settings.sf],
   ['bandwidth_hz', (r) => r.settings.bw],
   ['power_dbm', (r) => r.settings.power],

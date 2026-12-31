@@ -49,7 +49,7 @@ export function useRangeTest(getPlace: () => Place, addRow: (row: Row) => void) 
         onLine: (line) => setLog((lines) => [...lines, line].slice(-LOG_LINES)),
         onSettings: setSettings,
         onPing,
-        onWait: (s) => setMessage({ text: `The hourly sending limit on 869 MHz is used up. Continues in ${s} s.` }),
+        onWait: (s) => setMessage({ text: `The older firmware on your board limits sending per hour. Continues in ${s} s.` }),
         onClose: (error) => {
           board.current = null
           setConnected(false)

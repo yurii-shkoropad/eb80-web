@@ -41,7 +41,8 @@ set to GitHub Actions.
 4. Every stop becomes a point on the map: green for 90% or more answered, orange for
    fewer, red for none. Tap it for details or to delete tests. **Results** compares settings
    on one chart, or shows RSSI, SNR, delay and answered pings of each setting.
-   **Menu → Settings** is where you change the radio settings and the theme.
+   **Menu → Settings** is where you change the radio settings and the theme. Another
+   frequency than 869.525 or 2450 MHz needs the newest firmware on both boards.
 5. **Results → Save CSV** exports one row per ping.
 
 ## Code

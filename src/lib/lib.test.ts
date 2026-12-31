@@ -4,7 +4,7 @@ import { compareSettings } from './compare.ts'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
 import { summarize, toCsv, type Row } from './results.ts'
-import { airtimeMs, BANDS, DEFAULT_PLAN, describePlan } from './settings.ts'
+import { airtimeMs, BANDS, DEFAULT_PLAN, describePlan, parseFrequency, sameSettings } from './settings.ts'
 import { groupStops, qualityOf, stopLabel } from './stops.ts'
 
 const at = (lat: number, lon: number): Position => ({ lat, lon, accuracy: 4.6, at: 0 })
@@ -37,7 +37,7 @@ test('summary, newest test first', () => {
 test('CSV', () => {
   const lines = toCsv([row('1', answered), row('1', { answered: false })]).split('\r\n')
   expect(lines).toHaveLength(4) // header, two rows, end of file
-  expect(lines[1]).toBe('1,1,300,gps,49.8427,24.03,5,"desk, ""test""",sub,12,125000,14,ok,2752,-24.5,9,-22.5,12')
+  expect(lines[1]).toBe('1,1,300,gps,49.8427,24.03,5,"desk, ""test""",sub,869525000,12,125000,14,ok,2752,-24.5,9,-22.5,12')
   expect(lines[2]).toMatch(/,lost,,,,,$/)
   const onMap = { ...row('1', answered), place: placeFrom({ ...at(49.8427, 24.03), onMap: true }, at(49.84, 24.03), '') }
   expect(toCsv([onMap])).toContain(',300,map,49.8427,24.03,,') // no GPS accuracy
@@ -45,6 +45,7 @@ test('CSV', () => {
 
 test('reads lines from the board', () => {
   expect(parseLine('CFG,2g4,7,812500,-18,8')).toEqual({ kind: 'settings', settings: { band: '2g4', sf: 7, bw: 812500, power: -18 } })
+  expect(parseLine('CFG,sub,7,125000,14,50,868100000')).toMatchObject({ settings: { sf: 7, freq: 868100000 } })
   expect(parseLine('PING,4,1,118,-22.5,15.0,-20.5,15.5')).toEqual({
     kind: 'ping', ping: { answered: true, rttMs: 118, rssiPhone: -22.5, snrPhone: 15, rssiBase: -20.5, snrBase: 15.5 },
   })
@@ -70,7 +71,7 @@ test('groups tests made at the same place into one stop', () => {
 })
 
 test('describes what will be tested', () => {
-  expect(describePlan(DEFAULT_PLAN)).toBe('869 MHz, SF12, 125 kHz, 14 dBm, 10 pings, about 40 s')
+  expect(describePlan(DEFAULT_PLAN)).toBe('869.525 MHz, SF12, 125 kHz, 14 dBm, 10 pings, about 40 s')
 })
 
 test('chart points join tests at about the same distance', () => {
@@ -117,8 +118,24 @@ test('compares the latest test of each setting', () => {
   const sf7 = { ...BANDS.sub.defaults, sf: 7 }
   const rows = [row('1', answered), row('1', answered), { ...row('2', answered), settings: sf7 }, row('3', { answered: false })]
   const { common, compared } = compareSettings(rows, summarize(rows))
-  expect(common).toBe('869 MHz, 125 kHz, 14 dBm')
+  expect(common).toBe('869.525 MHz, 125 kHz, 14 dBm')
   // sorted by SF, but the colour follows the order of testing
   expect(compared.map((c) => [c.label, c.slot, c.latest.run, c.pings.length])).toEqual([['SF7', 1, '2', 1], ['SF12', 0, '3', 1]])
   expect(compared[1].byDistance).toMatchObject([{ at: 300, tests: 2, sent: 3, answered: 2 }])
+})
+
+test('reads the typed frequency', () => {
+  expect(parseFrequency('868.1', 'sub')).toBe(868_100_000)
+  expect(parseFrequency(' 869,525 ', 'sub')).toBe(869_525_000)
+  expect(parseFrequency('868.1234', 'sub')).toBe(868_125_000) // steps of 5 kHz
+  expect(parseFrequency('2403', '2g4')).toBe(2_403_000_000)
+  for (const wrong of ['', 'abc', '433', '2403']) expect(parseFrequency(wrong, 'sub')).toBeNull()
+})
+
+test('results without a frequency belong to the default one', () => {
+  const old = { band: 'sub', sf: 12, bw: 125000, power: 14 } as const
+  expect(sameSettings(old, BANDS.sub.defaults)).toBe(true)
+  expect(sameSettings(old, { ...old, freq: 868.1e6 })).toBe(false)
+  const rows = [{ ...row('1', answered), settings: old }, { ...row('2', answered), settings: { ...old, freq: 868.1e6 } }, row('3', answered)]
+  expect(compareSettings(rows, summarize(rows)).compared.map((c) => c.label)).toEqual(['868.1 MHz', '869.525 MHz'])
 })

@@ -1,13 +1,13 @@
 import { createPort } from '../usb/createPort.ts'
 import type { Port } from '../usb/port.ts'
 import { parseLine, type PingReport } from './protocol.ts'
-import type { Settings } from './settings.ts'
+import { BANDS, frequencyOf, type Settings } from './settings.ts'
 
 export interface BoardEvents {
   onLine(line: string): void
   onSettings(settings: Settings): void
   onPing(ping: PingReport): void
-  onWait(seconds: number): void // the hourly sending limit is used up
+  onWait(seconds: number): void // only older firmware: its hourly sending limit is used up
   onClose(error?: unknown): void
 }
 
@@ -22,6 +22,7 @@ interface Waiter {
 /** The board running the range test program. Text commands go out, lines come back. */
 export class Board {
   settings: Settings | null = null
+  private version = 1
   private readonly port: Port
   private readonly events: BoardEvents
   private waiters: Waiter[] = []
@@ -61,12 +62,18 @@ export class Board {
 
   /** Throws if the board runs another program. */
   async checkProgram() {
-    await this.ask('info', 'RANGE,', 3)
+    this.version = Number((await this.ask('info', 'RANGE,', 3)).split(',')[1])
   }
 
   /** Changes the settings of both boards. False if the remote one did not follow. */
-  async change({ band, sf, bw, power }: Settings) {
-    return (await this.ask(`set ${band} ${sf} ${bw} ${power}`, 'SET,', 60)) === 'SET,ok'
+  async change(settings: Settings) {
+    const { band, sf, bw, power } = settings
+    const freq = frequencyOf(settings)
+    const other = freq !== BANDS[band].defaults.freq
+    if (other && this.version < 2) {
+      throw new Error('To change the frequency, both boards need the new firmware.')
+    }
+    return (await this.ask(`set ${band} ${sf} ${bw} ${power}${other ? ` ${freq}` : ''}`, 'SET,', 60)) === 'SET,ok'
   }
 
   /** Sends pings, each one is reported to onPing. Returns how many were answered. */

@@ -1,6 +1,6 @@
 import { pointsByDistance, pointsByPing, type ChartPoint } from './chart.ts'
 import type { Row, Summary } from './results.ts'
-import { BANDS, describe, type Settings } from './settings.ts'
+import { describe, formatFrequency, frequencyOf, type Settings } from './settings.ts'
 
 /** Results of one setting, drawn as one line. */
 export interface Compared {
@@ -13,7 +13,7 @@ export interface Compared {
 }
 
 const PARTS: ((s: Settings) => string)[] = [
-  (s) => BANDS[s.band].label, (s) => `SF${s.sf}`, (s) => `${s.bw / 1000} kHz`, (s) => `${s.power} dBm`,
+  (s) => formatFrequency(frequencyOf(s)), (s) => `SF${s.sf}`, (s) => `${s.bw / 1000} kHz`, (s) => `${s.power} dBm`,
 ]
 
 /** What all settings have in common, and which parts are different. */
@@ -41,4 +41,4 @@ export function compareSettings(rows: Row[], summaries: Summary[]) {
 }
 
 const bySettings = (a: Settings, b: Settings) =>
-  b.band.localeCompare(a.band) || a.sf - b.sf || a.bw - b.bw || a.power - b.power
+  frequencyOf(a) - frequencyOf(b) || a.sf - b.sf || a.bw - b.bw || a.power - b.power

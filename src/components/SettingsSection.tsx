@@ -1,4 +1,5 @@
-import { BANDS, describePlan, SPREADING_FACTORS, type Band, type TestPlan } from '../lib/settings.ts'
+import { useState } from 'react'
+import { BANDS, describePlan, frequencyOf, parseFrequency, SPREADING_FACTORS, type Band, type TestPlan } from '../lib/settings.ts'
 import type { Theme } from '../hooks/useTheme.ts'
 import { Section } from './Section.tsx'
 
@@ -29,15 +30,17 @@ export function SettingsSection({ plan, onChange, disabled, theme, onTheme }: Pr
               {Object.entries(BANDS).map(([name, { label }]) => <option key={name} value={name}>{label}</option>)}
             </select>
           </label>
+          <FrequencyInput key={`${settings.band} ${frequencyOf(settings)}`} band={settings.band}
+            value={frequencyOf(settings)} onChange={(freq) => change({ freq })} />
           <NumberSelect label="Spreading factor" values={SPREADING_FACTORS} format={(v) => `SF${v}`}
             value={settings.sf} onChange={(sf) => change({ sf })} />
           <NumberSelect label="Bandwidth" values={band.bandwidths} format={(v) => `${v / 1000} kHz`}
             value={settings.bw} onChange={(bw) => change({ bw })} />
           <NumberSelect label="Power" values={band.powers} format={(v) => `${v} dBm`}
             value={settings.power} onChange={(power) => change({ power })} />
+          <NumberSelect label="Pings in a test" values={PING_COUNTS} format={String}
+            value={plan.pings} onChange={(pings) => onChange({ ...plan, pings })} />
         </div>
-        <NumberSelect label="Pings in a test" values={PING_COUNTS} format={String}
-          value={plan.pings} onChange={(pings) => onChange({ ...plan, pings })} />
       </fieldset>
       <div role="group" aria-labelledby="theme">
         <h2 id="theme">Theme</h2>
@@ -48,6 +51,30 @@ export function SettingsSection({ plan, onChange, disabled, theme, onTheme }: Pr
         </div>
       </div>
     </Section>
+  )
+}
+
+/** Takes over what was typed on Enter or when leaving the field. */
+function FrequencyInput({ band, value, onChange }: { band: Band, value: number, onChange(value: number): void }) {
+  const [text, setText] = useState(String(value / 1e6))
+  const [refused, setRefused] = useState('')
+  const { from, to } = BANDS[band].frequencies
+
+  function finish() {
+    const hz = parseFrequency(text, band)
+    setRefused(hz === null ? text : '')
+    setText(String((hz ?? value) / 1e6))
+    if (hz !== null && hz !== value) onChange(hz)
+  }
+
+  return (
+    <label>
+      Frequency, MHz
+      <input type="text" inputMode="decimal" enterKeyHint="done" autoComplete="off" value={text}
+        onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onBlur={finish}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+      {refused && <span className="hint" role="alert">Not {refused}: use {from / 1e6} to {to / 1e6}</span>}
+    </label>
   )
 }
 

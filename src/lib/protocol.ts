@@ -18,7 +18,7 @@ type Report =
   | { kind: 'wait'; seconds: number }
 
 const NUMBER = String.raw`(-?\d+(?:\.\d)?)`
-const SETTINGS = /^CFG,(sub|2g4),(\d+),(\d+),(-?\d+),\d+$/
+const SETTINGS = /^CFG,(sub|2g4),(\d+),(\d+),(-?\d+),\d+(?:,(\d+))?$/
 const LOST_PING = /^PING,\d+,0$/
 const ANSWERED_PING = new RegExp(`^PING,\\d+,1,(\\d+),${NUMBER},${NUMBER},${NUMBER},${NUMBER}$`)
 const WAIT = /^WAIT,(\d+)$/
@@ -30,8 +30,10 @@ const WAIT = /^WAIT,(\d+)$/
 export function parseLine(line: string): Report | null {
   let match = SETTINGS.exec(line)
   if (match) {
-    const [, band, sf, bw, power] = match
-    return { kind: 'settings', settings: { band: band as Band, sf: Number(sf), bw: Number(bw), power: Number(power) } }
+    const [, band, sf, bw, power, freq] = match
+    const settings: Settings = { band: band as Band, sf: Number(sf), bw: Number(bw), power: Number(power) }
+    if (freq) settings.freq = Number(freq)
+    return { kind: 'settings', settings }
   }
   if (LOST_PING.test(line)) return { kind: 'ping', ping: { answered: false } }
   match = ANSWERED_PING.exec(line)

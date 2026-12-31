@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Port } from '../usb/port.ts'
 import { Board } from './board.ts'
+import { BANDS } from './settings.ts'
 
 let receive: (text: string) => void
+let written = ''
 vi.mock('../usb/createPort.ts', () => ({
   createPort: (): Port => {
     const queue: string[] = []
@@ -10,7 +12,7 @@ vi.mock('../usb/createPort.ts', () => ({
     receive = (text) => { queue.push(text); wake() }
     return {
       open: async () => {},
-      write: async () => {},
+      write: async (data) => { written += new TextDecoder().decode(data) },
       close: async () => {},
       read: async () => {
         while (!queue.length) await new Promise<void>((resolve) => { wake = resolve })
@@ -54,4 +56,19 @@ test('waits longer while the hourly sending limit is used up', async () => {
   receive('DONE,1,1\r\n')
   await vi.advanceTimersByTimeAsync(10)
   expect(await result).toBe(1)
+})
+
+test('sends the frequency only to boards that know it', async () => {
+  const board = await Board.connect(events)
+  const other = { ...BANDS.sub.defaults, freq: 868.1e6 }
+  await expect(board.change(other)).rejects.toThrow(/new firmware/)
+  const checked = board.checkProgram()
+  receive('RANGE,2\r\n')
+  await vi.advanceTimersByTimeAsync(10)
+  await checked
+  const changed = board.change(other)
+  receive('SET,ok\r\n')
+  await vi.advanceTimersByTimeAsync(10)
+  expect(await changed).toBe(true)
+  expect(written).toContain('\nset sub 12 125000 14 868100000\n')
 })
