@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { axisTicks, distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from './chart.ts'
+import { axisTicks, delayTicks, distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from './chart.ts'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
 import { summarize, toCsv, type Row } from './results.ts'
@@ -92,11 +92,12 @@ test('chart of every ping', () => {
     run('1', null, answered), run('1', null, { answered: false }), run('2', 100, answered), run('3', null, 'no_link'),
   ])
   expect(points).toMatchObject([
-    { at: 1, run: '1', answered: 1, rssiMy: -24.5, rssiRemote: -22.5 },
-    { at: 2, run: '1', answered: 0, rssiMy: null },
+    { at: 1, run: '1', answered: 1, rssiMy: -24.5, rssiRemote: -22.5, delay: 2752 },
+    { at: 2, run: '1', answered: 0, rssiMy: null, delay: null },
     { at: 3, run: '2', title: 'Ping 1, 100 m', answered: 1 },
     { at: 4, run: '3', title: 'No link', answered: 0, rssiMy: null },
   ])
+  expect(delayTicks(points)).toEqual([0, 2000, 4000])
   expect(pingAxis(1)).toMatchObject({ from: 0.5, to: 1.5, ticks: [1] })
   expect(pingAxis(10).ticks).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   expect(pingAxis(50).ticks).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50])

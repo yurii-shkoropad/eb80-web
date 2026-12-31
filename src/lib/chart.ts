@@ -12,6 +12,7 @@ export interface ChartPoint {
   answered: number
   rssiMy: number | null // average, null if nothing was answered
   rssiRemote: number | null
+  delay?: number | null // only for pings: ms from sending a ping to its answer
 }
 
 const SAME_DISTANCE_METRES = 20
@@ -45,6 +46,7 @@ export function pointsByPing(rows: Row[]): ChartPoint[] {
       answered: answer ? 1 : 0,
       rssiMy: answer?.rssiPhone ?? null,
       rssiRemote: answer?.rssiBase ?? null,
+      delay: answer?.rttMs ?? null,
     }
   })
 }
@@ -100,6 +102,9 @@ export function pingAxis(pings: number): XAxis {
   const ticks = Array.from({ length: Math.floor(pings / step) }, (_, i) => (i + 1) * step)
   return { from: 0.5, to: pings + 0.5, ticks, format: String }
 }
+
+/** From zero, so that a difference of a few ms does not look big. */
+export const delayTicks = (points: ChartPoint[]) => axisTicks(0, Math.max(10, ...points.map((p) => p.delay ?? 0)), 2)
 
 /** Signal values that all charts share, dBm. */
 export function signalTicks(points: ChartPoint[]) {
