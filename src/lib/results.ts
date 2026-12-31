@@ -54,6 +54,9 @@ export function summarize(rows: Row[]): Summary[] {
   })
 }
 
+export const formatTime = (iso: string) =>
+  new Date(iso).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
 type Cell = string | number | null | undefined
 
 const COLUMNS: [string, (row: Row) => Cell][] = [

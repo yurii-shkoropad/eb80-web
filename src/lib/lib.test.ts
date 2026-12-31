@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { axisTicks, pointsByDistance, sharedAxes } from './chart.ts'
+import { axisTicks, distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from './chart.ts'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
 import { summarize, toCsv, type Row } from './results.ts'
@@ -79,10 +79,27 @@ test('chart points join tests at about the same distance', () => {
     run('4', null, answered), // no distance
   ]))
   expect(points).toMatchObject([
-    { distance: 100, tests: 2, sent: 3, answered: 2, rssiMy: -24.5, rssiRemote: -22.5 },
-    { distance: 500, tests: 1, answered: 0, rssiMy: null },
+    { at: 100, tests: 2, sent: 3, answered: 2, rssiMy: -24.5, rssiRemote: -22.5 },
+    { at: 500, tests: 1, answered: 0, rssiMy: null },
   ])
-  expect(sharedAxes(points)).toEqual({ distance: [0, 200, 400, 600], signal: [-28, -26, -24, -22, -20] })
+  expect(distanceAxis(points).ticks).toEqual([0, 200, 400, 600])
+  expect(signalTicks(points)).toEqual([-28, -26, -24, -22, -20])
+})
+
+test('chart of every ping', () => {
+  const run = (id: string, metres: number | null, ping: Row['ping']) => ({ ...row(id, ping), place: { ...place, distance: metres } })
+  const points = pointsByPing([
+    run('1', null, answered), run('1', null, { answered: false }), run('2', 100, answered), run('3', null, 'no_link'),
+  ])
+  expect(points).toMatchObject([
+    { at: 1, run: '1', answered: 1, rssiMy: -24.5, rssiRemote: -22.5 },
+    { at: 2, run: '1', answered: 0, rssiMy: null },
+    { at: 3, run: '2', title: 'Ping 1, 100 m', answered: 1 },
+    { at: 4, run: '3', title: 'No link', answered: 0, rssiMy: null },
+  ])
+  expect(pingAxis(1)).toMatchObject({ from: 0.5, to: 1.5, ticks: [1] })
+  expect(pingAxis(10).ticks).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  expect(pingAxis(50).ticks).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50])
 })
 
 test('axis values are round and cover the data', () => {

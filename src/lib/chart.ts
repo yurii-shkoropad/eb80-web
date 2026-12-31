@@ -1,8 +1,12 @@
-import type { Summary } from './results.ts'
+import { formatDistance } from './place.ts'
+import { formatTime, type Row, type Summary } from './results.ts'
 
-/** All tests of one setting at about the same distance. */
+/** One place on a chart: a distance, or one ping. */
 export interface ChartPoint {
-  distance: number
+  at: number // metres, or the number of the ping
+  title: string
+  time?: string // only for pings
+  run?: string // only for pings, the lines stop between tests
   tests: number
   sent: number
   answered: number
@@ -21,15 +25,39 @@ export function pointsByDistance(runs: Summary[]): ChartPoint[] {
     if (last && distance - last.distance <= SAME_DISTANCE_METRES) last.runs.push(run)
     else groups.push({ distance, runs: [run] })
   }
-  return groups.map((group) => ({
-    distance: group.distance,
-    tests: group.runs.length,
-    sent: sum(group.runs, (r) => r.sent),
-    answered: sum(group.runs, (r) => r.answered),
-    rssiMy: weightedAverage(group.runs, (r) => r.rssiPhone),
-    rssiRemote: weightedAverage(group.runs, (r) => r.rssiBase),
-  }))
+  return groups.map((group) => toPoint(group.distance, formatDistance(group.distance), group.runs))
 }
+
+/** Every ping, in the order they were sent. */
+export function pointsByPing(rows: Row[]): ChartPoint[] {
+  const runs = new Map<string, number>() // pings so far in each test
+  return rows.map(({ run, time, place, ping }, i) => {
+    const number = (runs.get(run) ?? 0) + 1
+    runs.set(run, number)
+    const answer = ping !== 'no_link' && ping.answered ? ping : null
+    return {
+      at: i + 1,
+      title: (ping === 'no_link' ? 'No link' : `Ping ${number}`) + (place.distance === null ? '' : `, ${formatDistance(place.distance)}`),
+      time: formatTime(time),
+      run,
+      tests: 1,
+      sent: 1,
+      answered: answer ? 1 : 0,
+      rssiMy: answer?.rssiPhone ?? null,
+      rssiRemote: answer?.rssiBase ?? null,
+    }
+  })
+}
+
+const toPoint = (at: number, title: string, runs: Summary[]): ChartPoint => ({
+  at,
+  title,
+  tests: runs.length,
+  sent: sum(runs, (r) => r.sent),
+  answered: sum(runs, (r) => r.answered),
+  rssiMy: weightedAverage(runs, (r) => r.rssiPhone),
+  rssiRemote: weightedAverage(runs, (r) => r.rssiBase),
+})
 
 const sum = (runs: Summary[], get: (run: Summary) => number) => runs.reduce((total, run) => total + get(run), 0)
 
@@ -51,13 +79,30 @@ export function axisTicks(min: number, max: number, count: number) {
   }
 }
 
-/** Axes that all charts share, so that settings can be compared by eye. */
-export function sharedAxes(points: ChartPoint[]) {
-  const signals = points.flatMap((p) => [p.rssiMy, p.rssiRemote]).filter((v) => v !== null)
-  return {
-    distance: axisTicks(0, Math.max(50, ...points.map((p) => p.distance)), 4),
-    signal: signals.length ? axisTicks(Math.min(...signals) - 2, Math.max(...signals) + 2, 4) : [-120, -80, -40],
-  }
+export interface XAxis {
+  from: number
+  to: number
+  ticks: number[]
+  format(value: number): string
 }
 
-export type Axes = ReturnType<typeof sharedAxes>
+/** Shared by all distance charts, so that settings can be compared by eye. */
+export function distanceAxis(points: ChartPoint[]): XAxis {
+  const ticks = axisTicks(0, Math.max(50, ...points.map((p) => p.at)), 4)
+  return { from: 0, to: ticks.at(-1)!, ticks, format: formatDistance }
+}
+
+const MAX_PING_LABELS = 10
+
+/** Half a step of space on both sides, so that a single ping is in the middle. */
+export function pingAxis(pings: number): XAxis {
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => pings / n <= MAX_PING_LABELS) ?? 1000
+  const ticks = Array.from({ length: Math.floor(pings / step) }, (_, i) => (i + 1) * step)
+  return { from: 0.5, to: pings + 0.5, ticks, format: String }
+}
+
+/** Signal values that all charts share, dBm. */
+export function signalTicks(points: ChartPoint[]) {
+  const signals = points.flatMap((p) => [p.rssiMy, p.rssiRemote]).filter((v) => v !== null)
+  return signals.length ? axisTicks(Math.min(...signals) - 2, Math.max(...signals) + 2, 4) : [-120, -80, -40]
+}

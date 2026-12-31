@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { pointsByDistance, sharedAxes } from '../lib/chart.ts'
+import { distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from '../lib/chart.ts'
 import { formatDistance } from '../lib/place.ts'
-import { saveCsv, type Row, type Summary } from '../lib/results.ts'
+import { formatTime, saveCsv, type Row, type Summary } from '../lib/results.ts'
 import { describe } from '../lib/settings.ts'
 import { qualityOf, testedSettings } from '../lib/stops.ts'
 import { SettingChart } from './SettingChart.tsx'
@@ -16,14 +16,15 @@ interface Props {
   onDelete(): void
 }
 
-/** Results of each setting: charts against distance, then a table of its tests. */
+/** Results of each setting: charts, then a table of its tests. */
 export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete, onDelete }: Props) {
   const names = testedSettings(summaries)
   const groups = useMemo(() => testedSettings(summaries).map((name) => {
     const runs = summaries.filter((s) => describe(s.settings) === name)
-    return { name, runs, points: pointsByDistance(runs) }
-  }), [summaries])
-  const axes = useMemo(() => sharedAxes(groups.flatMap((g) => g.points)), [groups])
+    return { name, runs, byDistance: pointsByDistance(runs), byPing: pointsByPing(rows.filter((r) => describe(r.settings) === name)) }
+  }), [rows, summaries])
+  const distance = useMemo(() => distanceAxis(groups.flatMap((g) => g.byDistance)), [groups])
+  const signal = useMemo(() => signalTicks(groups.flatMap((g) => [...g.byDistance, ...g.byPing])), [groups])
 
   if (!rows.length) {
     return (
@@ -54,20 +55,23 @@ export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete
         <span><i className="key my" />My board</span>
         <span><i className="key remote" />Remote board</span>
       </p>
-      {groups.filter((g) => !filter || g.name === filter).map(({ name, runs, points }) => (
+      {groups.filter((g) => !filter || g.name === filter).map(({ name, runs, byDistance, byPing }) => (
         <section key={name} className="result">
           <h2>{name}</h2>
-          {points.length ? <SettingChart name={name} points={points} axes={axes} />
-            : <p className="hint">No chart, because the distance was not known.</p>}
+          {byDistance.length > 1 && (
+            <>
+              <p className="hint">Average at each distance:</p>
+              <SettingChart name={`${name}, by distance`} points={byDistance} axis={distance} signal={signal} />
+            </>
+          )}
+          <p className="hint">Every ping:</p>
+          <SettingChart name={`${name}, every ping`} points={byPing} axis={pingAxis(byPing.length)} caption="Ping" signal={signal} />
           <RunsTable runs={runs} onSelect={onSelect} />
         </section>
       ))}
     </>
   )
 }
-
-const time = (iso: string) =>
-  new Date(iso).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 function RunsTable({ runs, onSelect }: { runs: Summary[]; onSelect(run: string): void }) {
   return (
@@ -86,7 +90,7 @@ function RunsTable({ runs, onSelect }: { runs: Summary[]; onSelect(run: string):
             <td><span className={`badge ${qualityOf([run])}`}>{run.noLink ? 'none' : `${run.answered} of ${run.sent}`}</span></td>
             <td>{run.rssiPhone?.toFixed(1) ?? '–'}</td>
             <td>{run.rssiBase?.toFixed(1) ?? '–'}</td>
-            <td className="muted">{time(run.time)}</td>
+            <td className="muted">{formatTime(run.time)}</td>
           </tr>
         ))}
       </tbody>
