@@ -1,0 +1,118 @@
+import { useMemo, useState } from 'react'
+import { delayTicks, distanceAxis, pingAxis, signalTicks, type ChartPoint } from '../lib/chart.ts'
+import { compareSettings, type Compared } from '../lib/compare.ts'
+import { formatDistance } from '../lib/place.ts'
+import { formatTime, type Row, type Summary } from '../lib/results.ts'
+import { CompareChart, type Panel } from './CompareChart.tsx'
+import { Switch } from './Switch.tsx'
+
+type Along = 'ping' | 'distance'
+type Board = 'rssiMy' | 'rssiRemote'
+
+const COLOURS = 8 // in style.css
+const NEAR_METRES = 20 // tests are never made at exactly the same distance
+
+/** After all colours are used once, they repeat with a dashed line. */
+const lineStyle = (slot: number) => `setting-${(slot % COLOURS) + 1}${slot % (2 * COLOURS) >= COLOURS ? ' dashed' : ''}`
+
+/** One line per setting on the same chart. The table is also the legend. */
+export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[] }) {
+  const { common, compared } = useMemo(() => compareSettings(rows, summaries), [rows, summaries])
+  const [hidden, setHidden] = useState<string[]>([])
+  const [chosenAlong, setAlong] = useState<Along>('ping')
+  const [board, setBoard] = useState<Board>('rssiMy')
+  const [active, setActive] = useState<number | null>(null)
+
+  const hasDistances = compared.some((c) => c.byDistance.length > 1)
+  const along = hasDistances ? chosenAlong : 'ping'
+  const pointsOf = (c: Compared) => (along === 'ping' ? c.pings : c.byDistance)
+  const visible = compared.filter((c) => !hidden.includes(c.name))
+  const points = visible.flatMap(pointsOf)
+
+  // Along the distance there is always a chosen place, because an average of all distances says nothing
+  const at = active ?? (along === 'distance' && points.length ? Math.max(...points.map((p) => p.at)) : null)
+
+  const signal: Panel = { title: 'Signal, dBm', height: 120, ticks: signalTicks(points), value: (p) => p[board] }
+  const delay: Panel = { title: 'Delay, ms', height: 80, ticks: delayTicks(points), value: (p) => p.delay }
+  const answered: Panel = {
+    title: 'Answered', height: 60, ticks: [0, 50, 100], format: (v) => `${v}%`, value: (p) => (p.answered / p.sent) * 100,
+  }
+  const longest = Math.max(1, ...visible.map((c) => c.pings.length))
+
+  return (
+    <>
+      {hasDistances && (
+        <Switch label="Compare by" options={[['ping', 'Every ping'], ['distance', 'Distance']]} value={along}
+          onChange={(value) => { setAlong(value); setActive(null) }} />
+      )}
+      <Switch<Board> label="Signal at" options={[['rssiMy', 'My board'], ['rssiRemote', 'Remote board']]} value={board} onChange={setBoard} />
+      <p className="hint">
+        {along === 'ping' ? 'Latest test of each setting.' : 'Average of all tests at each distance.'}
+        {common && ` All with ${common}.`}
+      </p>
+      <div className="compare">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <label>
+                  <input type="checkbox" checked={visible.length === compared.length} aria-label="Show all settings"
+                    onChange={() => setHidden(visible.length === compared.length ? compared.map((c) => c.name) : [])} />
+                  {at === null ? 'Whole test' : along === 'ping' ? `Ping ${at}` : `At ${formatDistance(at)}`}
+                </label>
+              </th>
+              <th>Answered</th><th>Signal</th>{along === 'ping' && <th>Delay</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {compared.map((c) => {
+              const shown = !hidden.includes(c.name)
+              const values = shown ? valuesAt(c, along, at) : null
+              return (
+                <tr key={c.name}>
+                  <td>
+                    <label>
+                      <input type="checkbox" checked={shown} aria-label={c.name}
+                        onChange={() => setHidden(shown ? [...hidden, c.name] : hidden.filter((name) => name !== c.name))} />
+                      <i className={`line-key ${lineStyle(c.slot)}`} />
+                      <span>
+                        {c.label}
+                        {along === 'ping' && <small>{c.latest.distance === null ? formatTime(c.latest.time) : formatDistance(c.latest.distance)}</small>}
+                      </span>
+                    </label>
+                  </td>
+                  <td>{values ? answeredText(values, along === 'ping' && at !== null) : '–'}</td>
+                  <td>{values?.[board]?.toFixed(1) ?? '–'}</td>
+                  {along === 'ping' && <td>{values?.delay == null ? '–' : `${Math.round(values.delay)} ms`}</td>}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {points.length > 0 ? (
+        <CompareChart name="Chart that compares settings" active={at} onActive={setActive}
+          lines={visible.map((c) => ({ name: c.name, className: lineStyle(c.slot), points: pointsOf(c) }))}
+          panels={along === 'ping' ? [signal, delay] : [signal, answered]}
+          axis={along === 'ping' ? pingAxis(longest) : distanceAxis(points)} caption={along === 'ping' ? 'Ping' : 'Distance'} />
+      ) : <p className="hint">Nothing to show. Choose a setting above.</p>}
+    </>
+  )
+}
+
+type Values = Pick<ChartPoint, 'answered' | 'sent' | 'rssiMy' | 'rssiRemote' | 'delay'>
+
+const answeredText = ({ answered, sent }: Values, onePing: boolean) =>
+  onePing ? (answered ? 'yes' : 'no') : `${answered} of ${sent}`
+
+/** Values at a place on the chart, or of the whole latest test. */
+function valuesAt({ latest, pings, byDistance }: Compared, along: Along, at: number | null): Values | undefined {
+  if (at === null) {
+    const delays = pings.flatMap((p) => p.delay ?? [])
+    const delay = delays.length ? delays.reduce((a, b) => a + b, 0) / delays.length : null
+    return { answered: latest.answered, sent: latest.sent, rssiMy: latest.rssiPhone, rssiRemote: latest.rssiBase, delay }
+  }
+  if (along === 'ping') return pings.find((p) => p.at === at)
+  const gap = (p: ChartPoint) => Math.abs(p.at - at)
+  return byDistance.filter((p) => gap(p) <= NEAR_METRES).sort((a, b) => gap(a) - gap(b))[0]
+}

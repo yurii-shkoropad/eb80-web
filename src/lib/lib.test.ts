@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { axisTicks, delayTicks, distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from './chart.ts'
+import { compareSettings } from './compare.ts'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
 import { summarize, toCsv, type Row } from './results.ts'
@@ -106,4 +107,14 @@ test('chart of every ping', () => {
 test('axis values are round and cover the data', () => {
   expect(axisTicks(0, 1290, 4)).toEqual([0, 500, 1000, 1500])
   expect(axisTicks(-121, -60, 3)).toEqual([-150, -100, -50])
+})
+
+test('compares the latest test of each setting', () => {
+  const sf7 = { ...BANDS.sub.defaults, sf: 7 }
+  const rows = [row('1', answered), row('1', answered), { ...row('2', answered), settings: sf7 }, row('3', { answered: false })]
+  const { common, compared } = compareSettings(rows, summarize(rows))
+  expect(common).toBe('869 MHz, 125 kHz, 14 dBm')
+  // sorted by SF, but the colour follows the order of testing
+  expect(compared.map((c) => [c.label, c.slot, c.latest.run, c.pings.length])).toEqual([['SF7', 1, '2', 1], ['SF12', 0, '3', 1]])
+  expect(compared[1].byDistance).toMatchObject([{ at: 300, tests: 2, sent: 3, answered: 2 }])
 })

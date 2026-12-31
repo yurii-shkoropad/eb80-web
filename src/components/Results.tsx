@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from '../lib/chart.ts'
 import { formatDistance } from '../lib/place.ts'
 import { formatTime, saveCsv, type Row, type Summary } from '../lib/results.ts'
 import { describe } from '../lib/settings.ts'
 import { qualityOf, testedSettings } from '../lib/stops.ts'
+import { Compare } from './Compare.tsx'
 import { SettingChart } from './SettingChart.tsx'
+import { Switch } from './Switch.tsx'
 
 interface Props {
   rows: Row[]
@@ -16,9 +18,13 @@ interface Props {
   onDelete(): void
 }
 
-/** Results of each setting: charts, then a table of its tests. */
+type View = 'each' | 'compare'
+
+/** Results of each setting (charts, then a table of its tests), or all settings on one chart. */
 export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete, onDelete }: Props) {
   const names = testedSettings(summaries)
+  const [chosenView, setView] = useState<View>('compare')
+  const view = names.length > 1 ? chosenView : 'each' // one setting has nothing to compare with
   const groups = useMemo(() => testedSettings(summaries).map((name) => {
     const runs = summaries.filter((s) => describe(s.settings) === name)
     return { name, runs, byDistance: pointsByDistance(runs), byPing: pointsByPing(rows.filter((r) => describe(r.settings) === name)) }
@@ -41,34 +47,42 @@ export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete
         <button className="btn" onClick={() => void saveCsv(rows)}>Save CSV</button>
         <button className="btn danger" disabled={!canDelete} onClick={onDelete}>Delete all</button>
       </div>
-      <label>
-        Show
-        <select value={filter} onChange={(e) => onFilter(e.target.value)}>
-          <option value="">All settings</option>
-          {names.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-      </label>
-      <p className="hint">
-        {filter ? 'Points on the map show the signal at my board.' : 'Points on the map show the answered pings. Choose one setting to see its signal there.'}
-      </p>
-      <p className="legend">
-        <span><i className="key my" />My board</span>
-        <span><i className="key remote" />Remote board</span>
-      </p>
-      {groups.filter((g) => !filter || g.name === filter).map(({ name, runs, byDistance, byPing }) => (
-        <section key={name} className="result">
-          <h2>{name}</h2>
-          {byDistance.length > 1 && (
-            <>
-              <p className="hint">Average at each distance:</p>
-              <SettingChart name={`${name}, by distance`} points={byDistance} axis={distance} signal={signal} />
-            </>
-          )}
-          <p className="hint">Every ping:</p>
-          <SettingChart name={`${name}, every ping`} points={byPing} axis={pingAxis(byPing.length)} caption="Ping" signal={signal} />
-          <RunsTable runs={runs} onSelect={onSelect} />
-        </section>
-      ))}
+      {names.length > 1 && (
+        <Switch label="View" options={[['compare', 'Compare settings'], ['each', 'Each setting']]} value={view}
+          onChange={(value) => { setView(value); onFilter('') }} />
+      )}
+      {view === 'compare' ? <Compare rows={rows} summaries={summaries} /> : (
+        <>
+          <label>
+            Show
+            <select value={filter} onChange={(e) => onFilter(e.target.value)}>
+              <option value="">All settings</option>
+              {names.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <p className="hint">
+            {filter ? 'Points on the map show the signal at my board.' : 'Points on the map show the answered pings. Choose one setting to see its signal there.'}
+          </p>
+          <p className="legend">
+            <span><i className="key my" />My board</span>
+            <span><i className="key remote" />Remote board</span>
+          </p>
+          {groups.filter((g) => !filter || g.name === filter).map(({ name, runs, byDistance, byPing }) => (
+            <section key={name} className="result">
+              <h2>{name}</h2>
+              {byDistance.length > 1 && (
+                <>
+                  <p className="hint">Average at each distance:</p>
+                  <SettingChart name={`${name}, by distance`} points={byDistance} axis={distance} signal={signal} />
+                </>
+              )}
+              <p className="hint">Every ping:</p>
+              <SettingChart name={`${name}, every ping`} points={byPing} axis={pingAxis(byPing.length)} caption="Ping" signal={signal} />
+              <RunsTable runs={runs} onSelect={onSelect} />
+            </section>
+          ))}
+        </>
+      )}
     </>
   )
 }
