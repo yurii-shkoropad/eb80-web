@@ -37,8 +37,8 @@ function answeredShare(runs: Summary[]) {
 }
 
 /**
- * Text on a point. Signals of different settings cannot be compared, so all settings
- * together show the answered pings, and a single one shows its newest signal.
+ * Text on a point. RSSI of different settings cannot be compared, so all settings
+ * together show the answered pings, and a single one shows its newest RSSI.
  */
 export function stopLabel(runs: Summary[], singleSettings: boolean) {
   const rssi = runs[0].rssiPhone

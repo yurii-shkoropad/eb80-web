@@ -14,9 +14,9 @@ export function LiveStats({ distance, positionStatus, lastAnswer, counts }: Prop
       <Stat label="Distance" value={formatDistance(distance)} detail={positionStatus} />
       <Stat label="Answered" value={counts.sent > 0 && `${counts.answered} of ${counts.sent}`}
         detail={lastAnswer && `in ${lastAnswer.rttMs} ms`} />
-      <Stat label="My board hears" value={lastAnswer && `${lastAnswer.rssiPhone} dBm`}
+      <Stat label="RSSI at my board" value={lastAnswer && `${lastAnswer.rssiPhone} dBm`}
         detail={lastAnswer && `SNR ${lastAnswer.snrPhone}`} />
-      <Stat label="Remote hears" value={lastAnswer && `${lastAnswer.rssiBase} dBm`}
+      <Stat label="RSSI at remote" value={lastAnswer && `${lastAnswer.rssiBase} dBm`}
         detail={lastAnswer && `SNR ${lastAnswer.snrBase}`} />
     </dl>
   )

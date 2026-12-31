@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from '../lib/chart.ts'
+import { distanceAxis, pingAxis, pointsByDistance, pointsByPing, rssiTicks, snrTicks } from '../lib/chart.ts'
 import { formatDistance } from '../lib/place.ts'
 import { formatTime, saveCsv, type Row, type Summary } from '../lib/results.ts'
 import { describe } from '../lib/settings.ts'
@@ -30,13 +30,16 @@ export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete
     return { name, runs, byDistance: pointsByDistance(runs), byPing: pointsByPing(rows.filter((r) => describe(r.settings) === name)) }
   }), [rows, summaries])
   const distance = useMemo(() => distanceAxis(groups.flatMap((g) => g.byDistance)), [groups])
-  const signal = useMemo(() => signalTicks(groups.flatMap((g) => [...g.byDistance, ...g.byPing])), [groups])
+  const [rssi, snr] = useMemo(() => {
+    const points = groups.flatMap((g) => [...g.byDistance, ...g.byPing])
+    return [rssiTicks(points), snrTicks(points)]
+  }, [groups])
 
   if (!rows.length) {
     return (
       <>
         <h1>Results</h1>
-        <p className="hint">No results yet. Run a test, and its signal and answered pings appear here.</p>
+        <p className="hint">No results yet. Run a test, and its RSSI, SNR and answered pings appear here.</p>
       </>
     )
   }
@@ -61,7 +64,7 @@ export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete
             </select>
           </label>
           <p className="hint">
-            {filter ? 'Points on the map show the signal at my board.' : 'Points on the map show the answered pings. Choose one setting to see its signal there.'}
+            {filter ? 'Points on the map show the RSSI at my board.' : 'Points on the map show the answered pings. Choose one setting to see its RSSI there.'}
           </p>
           <p className="legend">
             <span><i className="key my" />My board</span>
@@ -73,11 +76,11 @@ export function Results({ rows, summaries, filter, onFilter, onSelect, canDelete
               {byDistance.length > 1 && (
                 <>
                   <p className="hint">Average at each distance:</p>
-                  <SettingChart name={`${name}, by distance`} points={byDistance} axis={distance} signal={signal} />
+                  <SettingChart name={`${name}, by distance`} points={byDistance} axis={distance} caption="Distance" rssi={rssi} snr={snr} />
                 </>
               )}
               <p className="hint">Every ping:</p>
-              <SettingChart name={`${name}, every ping`} points={byPing} axis={pingAxis(byPing.length)} caption="Ping" signal={signal} />
+              <SettingChart name={`${name}, every ping`} points={byPing} axis={pingAxis(byPing.length)} caption="Ping" rssi={rssi} snr={snr} />
               <RunsTable runs={runs} onSelect={onSelect} />
             </section>
           ))}
@@ -91,7 +94,7 @@ function RunsTable({ runs, onSelect }: { runs: Summary[]; onSelect(run: string):
   return (
     <table>
       <thead>
-        <tr><th>Distance</th><th>Answered</th><th>Mine</th><th>Remote</th><th>Time</th></tr>
+        <tr><th>Distance</th><th>Answered</th><th>RSSI<br />mine</th><th>RSSI<br />remote</th><th>Time</th></tr>
       </thead>
       <tbody>
         {runs.map((run) => (

@@ -168,8 +168,8 @@ pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
 .series { --color: var(--muted); }
 .series.my { --color: var(--my); }
 .series.remote { --color: var(--remote); }
-.series polyline { fill: none; stroke: var(--color); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.series circle { fill: var(--color); stroke: var(--surface); stroke-width: 2; }
+.series polyline { fill: none; stroke: var(--color); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.series circle { fill: var(--color); }
 .setting-1 { --color: var(--setting-1); }
 .setting-2 { --color: var(--setting-2); }
 .setting-3 { --color: var(--setting-3); }
@@ -178,14 +178,14 @@ pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
 .setting-6 { --color: var(--setting-6); }
 .setting-7 { --color: var(--setting-7); }
 .setting-8 { --color: var(--setting-8); }
-.series.dashed polyline { stroke-dasharray: 5 5; }
-.line-key { flex: none; width: 16px; border-top: 3px solid var(--color); border-radius: 2px; }
+.series.dashed polyline { stroke-dasharray: 6 7; }
+.line-key { flex: none; width: 14px; border-top: 3px solid var(--color); border-radius: 2px; }
 .line-key.dashed { border-top-style: dashed; }
 .compare { max-height: 390px; overflow-y: auto; } /* a long list must not push the chart away */
 .compare th { position: sticky; top: 0; background: var(--surface); }
 .compare th label { font-weight: 400; }
-.compare label { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
-.compare label input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.compare label { display: flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
+.compare label input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .compare span { white-space: normal; }
 .compare small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
 .switch-label { font-size: 12px; font-weight: 600; }
@@ -193,9 +193,12 @@ pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
   position: absolute; top: 26px; z-index: 1; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px;
   background: var(--surface); box-shadow: var(--shadow); font-size: 12px; white-space: nowrap; pointer-events: none;
 }
+.tooltip-values { display: grid; grid-template-columns: auto auto auto; column-gap: 10px; }
+.tooltip-values > :not(:nth-child(3n + 1)) { text-align: right; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 th { color: var(--muted); font-weight: 400; }
-th, td { padding: 5px 6px 5px 0; text-align: left; white-space: nowrap; }
+th, td { padding: 5px 4px 5px 0; text-align: left; white-space: nowrap; }
+th:last-child, td:last-child { padding-right: 0; }
 td { border-top: 1px solid var(--border); }
 
 .runs li { padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }

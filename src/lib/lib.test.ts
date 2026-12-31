@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { axisTicks, delayTicks, distanceAxis, pingAxis, pointsByDistance, pointsByPing, signalTicks } from './chart.ts'
+import { axisTicks, delayTicks, distanceAxis, pingAxis, pointsByDistance, pointsByPing, rssiTicks, snrTicks } from './chart.ts'
 import { compareSettings } from './compare.ts'
 import { metresBetween, placeFrom, type Position } from './place.ts'
 import { parseLine } from './protocol.ts'
@@ -84,7 +84,9 @@ test('chart points join tests at about the same distance', () => {
     { at: 500, tests: 1, answered: 0, rssiMy: null },
   ])
   expect(distanceAxis(points).ticks).toEqual([0, 200, 400, 600])
-  expect(signalTicks(points)).toEqual([-28, -26, -24, -22, -20])
+  expect(rssiTicks(points)).toEqual([-28, -26, -24, -22, -20])
+  expect(points[0]).toMatchObject({ snrMy: 9, snrRemote: 12 })
+  expect(snrTicks(points)).toEqual([8, 10, 12, 14])
 })
 
 test('chart of every ping', () => {
@@ -93,7 +95,7 @@ test('chart of every ping', () => {
     run('1', null, answered), run('1', null, { answered: false }), run('2', 100, answered), run('3', null, 'no_link'),
   ])
   expect(points).toMatchObject([
-    { at: 1, run: '1', answered: 1, rssiMy: -24.5, rssiRemote: -22.5, delay: 2752 },
+    { at: 1, run: '1', answered: 1, rssiMy: -24.5, rssiRemote: -22.5, snrMy: 9, snrRemote: 12, delay: 2752 },
     { at: 2, run: '1', answered: 0, rssiMy: null, delay: null },
     { at: 3, run: '2', title: 'Ping 1, 100 m', answered: 1 },
     { at: 4, run: '3', title: 'No link', answered: 0, rssiMy: null },

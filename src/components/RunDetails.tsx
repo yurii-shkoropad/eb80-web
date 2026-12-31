@@ -2,7 +2,7 @@ import type { Summary } from '../lib/results.ts'
 import { describe } from '../lib/settings.ts'
 import { qualityOf } from '../lib/stops.ts'
 
-const signal = (rssi: number | null, snr: number | null) => `${rssi?.toFixed(1)} dBm, SNR ${snr?.toFixed(1)}`
+const received = (rssi: number | null, snr: number | null) => `RSSI ${rssi?.toFixed(1)} dBm, SNR ${snr?.toFixed(1)}`
 
 interface Props {
   run: Summary
@@ -10,7 +10,7 @@ interface Props {
   onDelete(): void
 }
 
-/** One test: settings, answered pings and average signal. */
+/** One test: settings, answered pings and average RSSI and SNR. */
 export function RunDetails({ run, canDelete, onDelete }: Props) {
   return (
     <div className="run">
@@ -18,8 +18,8 @@ export function RunDetails({ run, canDelete, onDelete }: Props) {
         {describe(run.settings)}
         {run.answered > 0 && (
           <div className="muted">
-            My board {signal(run.rssiPhone, run.snrPhone)}<br />
-            Remote {signal(run.rssiBase, run.snrBase)}
+            My board {received(run.rssiPhone, run.snrPhone)}<br />
+            Remote {received(run.rssiBase, run.snrBase)}
           </div>
         )}
       </div>

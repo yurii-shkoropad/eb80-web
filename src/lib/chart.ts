@@ -12,6 +12,8 @@ export interface ChartPoint {
   answered: number
   rssiMy: number | null // average, null if nothing was answered
   rssiRemote: number | null
+  snrMy: number | null
+  snrRemote: number | null
   delay?: number | null // only for pings: ms from sending a ping to its answer
 }
 
@@ -46,6 +48,8 @@ export function pointsByPing(rows: Row[]): ChartPoint[] {
       answered: answer ? 1 : 0,
       rssiMy: answer?.rssiPhone ?? null,
       rssiRemote: answer?.rssiBase ?? null,
+      snrMy: answer?.snrPhone ?? null,
+      snrRemote: answer?.snrBase ?? null,
       delay: answer?.rttMs ?? null,
     }
   })
@@ -59,6 +63,8 @@ const toPoint = (at: number, title: string, runs: Summary[]): ChartPoint => ({
   answered: sum(runs, (r) => r.answered),
   rssiMy: weightedAverage(runs, (r) => r.rssiPhone),
   rssiRemote: weightedAverage(runs, (r) => r.rssiBase),
+  snrMy: weightedAverage(runs, (r) => r.snrPhone),
+  snrRemote: weightedAverage(runs, (r) => r.snrBase),
 })
 
 const sum = (runs: Summary[], get: (run: Summary) => number) => runs.reduce((total, run) => total + get(run), 0)
@@ -106,8 +112,15 @@ export function pingAxis(pings: number): XAxis {
 /** From zero, so that a difference of a few ms does not look big. */
 export const delayTicks = (points: ChartPoint[]) => axisTicks(0, Math.max(10, ...points.map((p) => p.delay ?? 0)), 2)
 
-/** Signal values that all charts share, dBm. */
-export function signalTicks(points: ChartPoint[]) {
-  const signals = points.flatMap((p) => [p.rssiMy, p.rssiRemote]).filter((v) => v !== null)
-  return signals.length ? axisTicks(Math.min(...signals) - 2, Math.max(...signals) + 2, 4) : [-120, -80, -40]
+/** RSSI values that all charts share, dBm. */
+export const rssiTicks = (points: ChartPoint[]) =>
+  ticksAround(points.flatMap((p) => [p.rssiMy, p.rssiRemote]), 2, 4) ?? [-120, -80, -40]
+
+/** SNR values that all charts share, dB. */
+export const snrTicks = (points: ChartPoint[]) =>
+  ticksAround(points.flatMap((p) => [p.snrMy, p.snrRemote]), 1, 3) ?? [-20, -10, 0, 10]
+
+function ticksAround(values: (number | null)[], margin: number, count: number) {
+  const known = values.filter((v) => v !== null)
+  return known.length ? axisTicks(Math.min(...known) - margin, Math.max(...known) + margin, count) : null
 }

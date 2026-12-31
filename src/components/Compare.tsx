@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
-import { delayTicks, distanceAxis, pingAxis, signalTicks, type ChartPoint } from '../lib/chart.ts'
+import { delayTicks, distanceAxis, pingAxis, rssiTicks, snrTicks, type ChartPoint } from '../lib/chart.ts'
 import { compareSettings, type Compared } from '../lib/compare.ts'
 import { formatDistance } from '../lib/place.ts'
 import { formatTime, type Row, type Summary } from '../lib/results.ts'
-import { CompareChart, type Panel } from './CompareChart.tsx'
+import { Chart, type Panel } from './Chart.tsx'
 import { Switch } from './Switch.tsx'
 
 type Along = 'ping' | 'distance'
-type Board = 'rssiMy' | 'rssiRemote'
+type Board = 'My' | 'Remote'
 
 const COLOURS = 8 // in style.css
 const NEAR_METRES = 20 // tests are never made at exactly the same distance
@@ -20,7 +20,7 @@ export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[]
   const { common, compared } = useMemo(() => compareSettings(rows, summaries), [rows, summaries])
   const [hidden, setHidden] = useState<string[]>([])
   const [chosenAlong, setAlong] = useState<Along>('ping')
-  const [board, setBoard] = useState<Board>('rssiMy')
+  const [board, setBoard] = useState<Board>('My')
   const [active, setActive] = useState<number | null>(null)
 
   const hasDistances = compared.some((c) => c.byDistance.length > 1)
@@ -32,11 +32,15 @@ export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[]
   // Along the distance there is always a chosen place, because an average of all distances says nothing
   const at = active ?? (along === 'distance' && points.length ? Math.max(...points.map((p) => p.at)) : null)
 
-  const signal: Panel = { title: 'Signal, dBm', height: 120, ticks: signalTicks(points), value: (p) => p[board] }
-  const delay: Panel = { title: 'Delay, ms', height: 80, ticks: delayTicks(points), value: (p) => p.delay }
-  const answered: Panel = {
-    title: 'Answered', height: 60, ticks: [0, 50, 100], format: (v) => `${v}%`, value: (p) => (p.answered / p.sent) * 100,
-  }
+  const lines = (value: (p: ChartPoint) => number | null | undefined) =>
+    visible.map((c) => ({ className: lineStyle(c.slot), dots: pointsOf(c).map((p) => ({ at: p.at, value: value(p) })) }))
+  const panels: Panel[] = [
+    { title: 'RSSI, dBm', height: 110, ticks: rssiTicks(points), lines: lines((p) => p[`rssi${board}`]) },
+    { title: 'SNR, dB', height: 80, ticks: snrTicks(points), lines: lines((p) => p[`snr${board}`]) },
+    along === 'ping'
+      ? { title: 'Delay, ms', height: 70, ticks: delayTicks(points), lines: lines((p) => p.delay) }
+      : { title: 'Answered', height: 60, ticks: [0, 50, 100], format: (v) => `${v}%`, lines: lines((p) => (p.answered / p.sent) * 100) },
+  ]
   const longest = Math.max(1, ...visible.map((c) => c.pings.length))
 
   return (
@@ -45,7 +49,7 @@ export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[]
         <Switch label="Compare by" options={[['ping', 'Every ping'], ['distance', 'Distance']]} value={along}
           onChange={(value) => { setAlong(value); setActive(null) }} />
       )}
-      <Switch<Board> label="Signal at" options={[['rssiMy', 'My board'], ['rssiRemote', 'Remote board']]} value={board} onChange={setBoard} />
+      <Switch<Board> label="Received by" options={[['My', 'My board'], ['Remote', 'Remote board']]} value={board} onChange={setBoard} />
       <p className="hint">
         {along === 'ping' ? 'Latest test of each setting.' : 'Average of all tests at each distance.'}
         {common && ` All with ${common}.`}
@@ -61,7 +65,7 @@ export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[]
                   {at === null ? 'Whole test' : along === 'ping' ? `Ping ${at}` : `At ${formatDistance(at)}`}
                 </label>
               </th>
-              <th>Answered</th><th>Signal</th>{along === 'ping' && <th>Delay</th>}
+              <th>Answered</th><th>RSSI</th><th>SNR</th>{along === 'ping' && <th>Delay</th>}
             </tr>
           </thead>
           <tbody>
@@ -82,8 +86,9 @@ export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[]
                     </label>
                   </td>
                   <td>{values ? answeredText(values, along === 'ping' && at !== null) : '–'}</td>
-                  <td>{values?.[board]?.toFixed(1) ?? '–'}</td>
-                  {along === 'ping' && <td>{values?.delay == null ? '–' : `${Math.round(values.delay)} ms`}</td>}
+                  <td>{values?.[`rssi${board}`]?.toFixed(1) ?? '–'}</td>
+                  <td>{values?.[`snr${board}`]?.toFixed(1) ?? '–'}</td>
+                  {along === 'ping' && <td>{values?.delay == null ? '–' : Math.round(values.delay)}</td>}
                 </tr>
               )
             })}
@@ -91,16 +96,15 @@ export function Compare({ rows, summaries }: { rows: Row[]; summaries: Summary[]
         </table>
       </div>
       {points.length > 0 ? (
-        <CompareChart name="Chart that compares settings" active={at} onActive={setActive}
-          lines={visible.map((c) => ({ name: c.name, className: lineStyle(c.slot), points: pointsOf(c) }))}
-          panels={along === 'ping' ? [signal, delay] : [signal, answered]}
-          axis={along === 'ping' ? pingAxis(longest) : distanceAxis(points)} caption={along === 'ping' ? 'Ping' : 'Distance'} />
+        <Chart label="Chart that compares settings. The table above has the values." panels={panels}
+          axis={along === 'ping' ? pingAxis(longest) : distanceAxis(points)} caption={along === 'ping' ? 'Ping' : 'Distance'}
+          active={at} onActive={setActive} />
       ) : <p className="hint">Nothing to show. Choose a setting above.</p>}
     </>
   )
 }
 
-type Values = Pick<ChartPoint, 'answered' | 'sent' | 'rssiMy' | 'rssiRemote' | 'delay'>
+type Values = Pick<ChartPoint, 'answered' | 'sent' | 'rssiMy' | 'rssiRemote' | 'snrMy' | 'snrRemote' | 'delay'>
 
 const answeredText = ({ answered, sent }: Values, onePing: boolean) =>
   onePing ? (answered ? 'yes' : 'no') : `${answered} of ${sent}`
@@ -110,7 +114,10 @@ function valuesAt({ latest, pings, byDistance }: Compared, along: Along, at: num
   if (at === null) {
     const delays = pings.flatMap((p) => p.delay ?? [])
     const delay = delays.length ? delays.reduce((a, b) => a + b, 0) / delays.length : null
-    return { answered: latest.answered, sent: latest.sent, rssiMy: latest.rssiPhone, rssiRemote: latest.rssiBase, delay }
+    return {
+      answered: latest.answered, sent: latest.sent, delay,
+      rssiMy: latest.rssiPhone, rssiRemote: latest.rssiBase, snrMy: latest.snrPhone, snrRemote: latest.snrBase,
+    }
   }
   if (along === 'ping') return pings.find((p) => p.at === at)
   const gap = (p: ChartPoint) => Math.abs(p.at - at)
