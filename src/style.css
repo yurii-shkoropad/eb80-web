@@ -169,6 +169,10 @@ pre { max-height: 220px; margin: 0; overflow: auto; font-size: 12px; }
 .icon-button svg { display: block; width: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .expand { position: absolute; top: -10px; right: 0; z-index: 1; }
 .gridline { stroke: var(--border); }
+.divider { stroke: var(--muted); opacity: .45; }
+.frame { fill: none; stroke: var(--muted); opacity: .45; }
+.break { stroke: var(--muted); stroke-dasharray: 3 3; } /* between tests */
+.chart .panel-title { fill: var(--text); font-size: 12px; font-weight: 600; }
 .crosshair { stroke: var(--muted); }
 .series { --color: var(--muted); }
 .series.my { --color: var(--my); }

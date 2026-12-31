@@ -76,7 +76,7 @@ function weightedAverage(runs: Summary[], get: (run: Summary) => number | null) 
 }
 
 /** Heights of the charts, px. Enough for all values of an axis. */
-export const HEIGHTS = { rssi: 190, snr: 165, delay: 90, answered: 90 }
+export const HEIGHTS = { rssi: 190, snr: 165, delay: 150, answered: 90 }
 export const ANSWERED_TICKS = [0, 25, 50, 75, 100] // %
 
 /** Round axis values, at least 1 apart, that cover min to max in about "count" steps. */
@@ -100,7 +100,7 @@ export interface XAxis {
 
 /** Shared by all distance charts, so that settings can be compared by eye. */
 export function distanceAxis(points: ChartPoint[]): XAxis {
-  const ticks = axisTicks(0, Math.max(50, ...points.map((p) => p.at)), 4)
+  const ticks = axisTicks(0, Math.max(50, ...points.map((p) => p.at)), 5)
   return { from: 0, to: ticks.at(-1)!, ticks, format: formatDistance }
 }
 
@@ -113,8 +113,20 @@ export function pingAxis(pings: number): XAxis {
   return { from: 0.5, to: pings + 0.5, ticks, format: String }
 }
 
-/** From zero, so that a difference of a few ms does not look big. */
-export const delayTicks = (points: ChartPoint[]) => axisTicks(0, Math.max(10, ...points.map((p) => p.delay ?? 0)), 4)
+/** From zero, so that the height shows how many times longer one delay is than another, with some space above the longest. */
+export const delayTicks = (points: ChartPoint[], count: number) =>
+  axisTicks(0, Math.max(10, ...points.map((p) => (p.delay ?? 0) * 1.05)), count)
+
+/**
+ * Much taller on the whole screen: the delay goes from about 40 ms (SF5) to 5 s (SF12),
+ * and the short ones must not merge.
+ */
+export const delayPanel = (points: ChartPoint[]) => ({
+  title: 'Delay, ms',
+  height: HEIGHTS.delay,
+  ticks: delayTicks(points, 6),
+  fullScreen: { height: 400, ticks: delayTicks(points, 15) },
+})
 
 /** RSSI values that all charts share, dBm. */
 export const rssiTicks = (points: ChartPoint[]) =>

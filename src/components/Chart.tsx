@@ -5,8 +5,9 @@ import type { XAxis } from '../lib/chart.ts'
 const LEFT = 38
 const RIGHT = 12
 const TITLE = 22
-const GAP = 18
+const GAP = 32 // with a dividing line in the middle
 const BELOW = 38 // values and caption of the horizontal axis
+const LAST_VALUE_WIDTH = 58
 const MAX_DOT = 3
 const TOOLTIP_GAP = 12
 
@@ -21,6 +22,7 @@ export interface Panel {
   height: number
   ticks: number[]
   format?(tick: number): string
+  fullScreen?: { height: number; ticks: number[] } // instead of the normal ones
   lines: Line[]
 }
 
@@ -78,13 +80,14 @@ function FullScreen({ title, controls, drawing, onClose }: {
   )
 }
 
-/** Panels with lines, all on the same horizontal axis. */
-function Drawing({ label, panels: given, axis, caption, breaks = [], active, onActive, tooltip, fill = 0 }: DrawingProps & { fill?: number }) {
+/** Panels with lines, all on the same horizontal axis. "fill" is the free height on the whole screen. */
+function Drawing({ label, panels: normal, axis, caption, breaks = [], active, onActive, tooltip, fill }: DrawingProps & { fill?: number }) {
   const [box, setBox] = useState<HTMLElement | null>(null)
   const { width } = useSize(box)
+  const given = fill !== undefined ? normal.map((p) => ({ ...p, ...p.fullScreen })) : normal
   // Taller panels if there is more space to fill, but never smaller than normal
   const between = given.length * TITLE + (given.length - 1) * GAP + BELOW
-  const scale = Math.max(1, (fill - between) / given.reduce((sum, p) => sum + p.height, 0))
+  const scale = Math.max(1, ((fill ?? 0) - between) / given.reduce((sum, p) => sum + p.height, 0))
   const panels = given.map((p) => ({ ...p, height: p.height * scale }))
   const lines = panels.flatMap((p) => p.lines)
   const places = [...new Set(lines.flatMap((l) => l.dots.map((d) => d.at)))].sort((a, b) => a - b)
@@ -95,6 +98,9 @@ function Drawing({ label, panels: given, axis, caption, breaks = [], active, onA
   // Dots are only for values that no line can show. Smaller when they are close to each other
   const space = Math.min(...lines.flatMap(({ dots }) => dots.slice(1).map((d, i) => x(d.at) - x(dots[i].at))), Infinity)
   const radius = Math.min(MAX_DOT, Math.max(1.5, space * 0.35))
+
+  // The last value ends at the edge, so on a narrow chart it needs the place of the one before
+  const hasRoom = (at: number) => at === axis.to || axis.ticks.at(-1) !== axis.to || x(axis.to) - x(at) > LAST_VALUE_WIDTH
 
   // Next to the chosen place, on the side with more space, and never outside the chart
   const tip = useRef<HTMLDivElement>(null)
@@ -125,14 +131,13 @@ function Drawing({ label, panels: given, axis, caption, breaks = [], active, onA
       onKeyDown={moveWithKeys} onBlur={() => onActive(null)}>
       {width > 0 && (
         <svg width={width} height={bottom + BELOW} aria-hidden="true">
-          {axis.ticks.map((at) => (
+          {axis.ticks.filter(hasRoom).map((at) => (
             <text key={at} className={at === axis.from ? '' : at === axis.to ? 'end' : 'middle'}
               x={at === axis.to ? width : x(at)} y={bottom + 18}>
               {axis.format(at)}
             </text>
           ))}
           <text className="middle" x={(LEFT + width - RIGHT) / 2} y={bottom + 34}>{caption}</text>
-          {breaks.map((at) => <line key={at} className="gridline" x1={x(at)} x2={x(at)} y1={TITLE} y2={bottom} />)}
           {active !== null && <line className="crosshair" x1={x(active)} x2={x(active)} y1={TITLE} y2={bottom} />}
 
           {panels.map(({ title, height, ticks, format = String, lines: panelLines }, i) => {
@@ -140,13 +145,17 @@ function Drawing({ label, panels: given, axis, caption, breaks = [], active, onA
             const y = (value: number) => tops[i] + ((high - value) / (high - low)) * height
             return (
               <g key={title}>
-                <text x={0} y={tops[i] - 10}>{title}</text>
+                {i > 0 && <line className="divider" x1={0} x2={width} y1={tops[i] - TITLE - GAP / 2} y2={tops[i] - TITLE - GAP / 2} />}
+                <text className="panel-title" x={0} y={tops[i] - 10}>{title}</text>
+                {axis.ticks.map((at) => <line key={at} className="gridline" x1={x(at)} x2={x(at)} y1={tops[i]} y2={tops[i] + height} />)}
                 {ticks.map((tick) => (
                   <g key={tick}>
                     <line className="gridline" x1={LEFT} x2={width - RIGHT} y1={y(tick)} y2={y(tick)} />
                     <text className="end" x={LEFT - 6} y={y(tick) + 4}>{format(tick)}</text>
                   </g>
                 ))}
+                <rect className="frame" x={LEFT} y={tops[i]} width={width - LEFT - RIGHT} height={height} />
+                {breaks.map((at) => <line key={at} className="break" x1={x(at)} x2={x(at)} y1={tops[i]} y2={tops[i] + height} />)}
                 {panelLines.map(({ className, dots, dotsOnly }, n) => {
                   const parts = dotsOnly ? dots.map((d) => [d]) : splitAtGaps(dots)
                   return (
